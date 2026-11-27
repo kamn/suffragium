@@ -1,0 +1,12 @@
+# Cloudflare deployment of the explainer site: static files, with site/worker.ts in front for
+# markdown on request and discovery headers.
+# `bun run site:deploy` builds site/dist and uploads it (run `bunx wrangler login` once first).
+name = "suffragium"
+main = "site/worker.ts"
+compatibility_date = "2026-11-01"
+
+[assets]
+directory = "./site/dist"
+binding = "ASSETS"
+not_found_handling = "404-page"
+run_worker_first = true

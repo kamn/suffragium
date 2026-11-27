@@ -1,5 +1,5 @@
 // Browser side of the explainer site: one template for every system, driven by catalog.ts and model.ts.
-import { CATALOG, CATEGORIES, DECISIONS, byKey } from "./catalog";
+import { CATALOG, CATEGORIES, DECISIONS, BALLOT, byKey } from "./catalog";
 import { presetsFor, run, makeCtx, choice, Electorate, Entry, Frame, Group, Params } from "./model";
 import { propsFor, hunt, canBePartial, Counter, Prop } from "./properties";
 
@@ -70,8 +70,6 @@ function indexPage() {
 }
 
 // ---------- one system ----------
-const BALLOT: Record<Entry["kind"], string> = { ranked: "Ranked. Partial rankings allowed.", single: "One choice", against: "One choice: the option to vote against", approval: "Approve any number", scores: "A score for each option",
-  party: "One party", mixed: "A local candidate and a party list", biprop: "One party, counted within a region", liquid: "A choice, or a delegate", pool: "None. Nobody votes." };
 const SCENE: Record<Entry["scen"], (p: Params, n: number) => [string, string]> = {
   single: (_p, n) => [`${n} voters choose a capital`, "Each dot is one voter. Count them step by step, tap a dot to follow everyone who voted the same way, or change the electorate."],
   committee: (p, n) => [`${n} voters elect ${p.seats} of six candidates`, "Each dot is one voter. Three groups of candidates are standing: Ada, Ben and Cy; Dee and Eli; and Fay."],

@@ -8,6 +8,8 @@
     "test": "bun test",
     "build": "tsc",
     "site": "bun site/server.ts",
+    "site:build": "bun site/build.ts",
+    "site:deploy": "bun site/build.ts && bunx wrangler deploy",
     "lean": "lean/build.sh"
   },
   "author": "Kamn",

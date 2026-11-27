@@ -24,6 +24,9 @@ const one = (c: Ctx, g: Group) => Object.fromEntries(c.sel(g).map((o) => [o, 1])
 const simple = (say: string, bars?: (c: Ctx) => Frame["bars"]) => (c: Ctx): Frame[] => [c.uncounted(), c.sorted(), c.final(c.sorted(), { say, bars: bars?.(c) })];
 const pairs = (key: keyof typeof DETAIL | null, more: Part = {}): Part => ({ ...ranked, build: B.matchups(key ? (DETAIL[key] as any) : undefined), decisions: ["cycle", "truncated", "pairTie"], ...more });
 
+// what a ballot looks like, by kind
+export const BALLOT: Record<Entry["kind"], string> = { ranked: "Ranked. Partial rankings allowed.", single: "One choice", against: "One choice: the option to vote against", approval: "Approve any number", scores: "A score for each option",
+  party: "One party", mixed: "A local candidate and a party list", biprop: "One party, counted within a region", liquid: "A choice, or a delegate", pool: "None. Nobody votes." };
 export const DECISIONS: Record<string, [string, string, string?]> = {
   tieTop: ["Two options finish level", "Report a tie, break it by a fixed order, or draw lots? This implementation reports a tie that lists the options.", "dead-heat"],
   tieLast: ["Two options tie for last", "Drop both, drop one by a fixed order, or draw lots? Each choice can elect a different winner. This implementation drops every option tied for fewest.", "tie-for-last"],
