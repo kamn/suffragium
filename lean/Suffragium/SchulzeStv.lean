@@ -3,8 +3,8 @@ import Suffragium.CpoStv
 (B has `out` where A does not) are linked with strength the largest z such that every member of A
 can be given z votes from voters who rank that member above `out` — by Hall's theorem the minimum
 over non-empty subsets T of A of (voters preferring some member of T to `out`) / |T|. The Schulze
-winner over these links is elected (the first, in the library's committee order, if several are
-level). As in the library there is no proportional completion: unranked is below every ranked option.
+winner over these links is elected; if several are level, the one whose members are the first choice
+of the most ballots, and of those the first in the library's committee order. As in the library there is no proportional completion: unranked is below every ranked option.
 Uses `schulze` from `CpoStv.lean`. -/
 namespace Suffragium.SchulzeStv
 open CpoStv (schulze rmin tabulate look)
@@ -25,7 +25,11 @@ def count (seats : Nat) (P : Profile (Ranked n)) : Outcome n :=
     if i != j && (cs[i].filter fun x => !cs[j].contains x).length == 1 then strength P cs[i] cs[j] else 0
   let link := look (m := cs.size) links
   match schulze cs.size fun x y => if link y x < link x y then link x y else 0 with
-  | w :: _ => .winners cs[w]
+  | w :: ws =>
+    let first := memo1 fun i : Fin cs.size => P.count fun v => match v.head? with
+      | some x => cs[i].contains x
+      | none => false
+    .winners cs[ws.foldl (fun a b => if first a < first b then b else a) w]
   | [] => .winners []
 
 def run (seats : Nat) (ballots : List (Ranked n)) : Outcome n := count seats (.of ballots)

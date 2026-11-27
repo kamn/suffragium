@@ -94,6 +94,18 @@ export const bordaScores = (remaining: Array<string>, ballots: Array<RankedBallo
   return scores;
 };
 
+// Borda where the options a ballot leaves unranked share the points left over between them. A score is then
+// half the option's pairwise margins plus a constant, which is what Baldwin and Nanson need to stay Condorcet methods.
+export const sharedBordaScores = (remaining: Array<string>, ballots: Array<RankedBallot>) => {
+  const scores = zeroes(remaining);
+  for (const b of ballots) {
+    const listed = b.selection.filter((x) => remaining.includes(x));
+    listed.forEach((x, i) => (scores[x] += remaining.length - i));
+    for (const x of remaining) if (!listed.includes(x)) scores[x] += (remaining.length - listed.length + 1) / 2;
+  }
+  return scores;
+};
+
 export type Pairwise = Record<string, Record<string, number>>;
 
 // d[a][b] = ballots ranking a above b. Ranked options beat unranked ones.

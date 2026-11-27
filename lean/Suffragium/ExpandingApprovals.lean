@@ -1,6 +1,6 @@
 import Suffragium.Basic
-/-! Expanding approvals rule. Mirrors `src/systems/expandingApprovals.ts`: Hare quota
-`ballots / seats`. Looking at each ballot's top 1, then top 2, … choices, whenever the best-supported
+/-! Expanding approvals rule. Mirrors `src/systems/expandingApprovals.ts`: Droop quota
+`⌊ballots / (seats + 1)⌋ + 1`. Looking at each ballot's top 1, then top 2, … choices, whenever the best-supported
 unelected option has (weighted) support of at least the quota it is elected and its supporters keep
 `1 - quota / support` of their weight. Seats still empty at the end go to the best-supported options
 in the last tally taken. A ballot's weight depends only on what the ballot says, so weights are a
@@ -8,7 +8,7 @@ function of the ballot. Support is compared with the quota exactly (within 1e-9 
 namespace Suffragium.ExpandingApprovals
 
 def count (seats : Nat) (P : Profile (Ranked n)) : Outcome n :=
-  .winners (loop (min seats n) ((P.size : Rat) / (seats : Rat)) (n + min seats n + 2) 1 [] (fun _ => 1) fun _ => 0)
+  .winners (loop (min seats n) ((P.size / (seats + 1) + 1 : Nat) : Rat) (n + min seats n + 2) 1 [] (fun _ => 1) fun _ => 0)
 where
   /-- Each step either elects an option or looks one rank deeper, so `n + k + 2` steps are enough.
   `support` is the last tally taken, which fills any seats left over. -/

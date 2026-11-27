@@ -8,8 +8,6 @@ import Suffragium.Coombs
 import Suffragium.Borda
 import Suffragium.Dowdall
 import Suffragium.Baldwin
-import Suffragium.Nanson
-import Suffragium.Minimax
 import Suffragium.Tideman
 import Suffragium.CondorcetIrv
 import Suffragium.Dhondt
@@ -55,25 +53,17 @@ theorem Irv.not_monotone : ¬ Monotone @Irv.run := fun h =>
 theorem Contingent.not_condorcet : ¬ Condorcet @Contingent.run := fun h =>
   absurd (h (n := 4) (List.replicate 4 [1,3,0,2] ++ List.replicate 4 [2,3,0,1] ++ [[3,1,2,0]] : List (Ranked 4)) 3 (by decide)) (by native_decide)
 
-/-- Contingent vote fails the Condorcet loser criterion. Memphis loses to every other option head to head, and still wins. -/
-theorem Contingent.not_loser : ¬ CondorcetLoser @Contingent.run := fun h =>
-  absurd (by native_decide) (h (n := 4) (List.replicate 4 [1,2,3,0] ++ List.replicate 4 [0,3,2,1] ++ [[2,0,3,1]] ++ List.replicate 4 [3,1,2,0] : List (Ranked 4)) 0 (by decide) (by decide))
-
-/-- Contingent vote fails monotonicity. Memphis wins. Then 1 voter from "Knoxville › Nashville › Memphis › Chattanooga" moves Memphis up to "Memphis › Knoxville › Nashville › Chattanooga", and the result becomes "Nashville wins". -/
+/-- Contingent vote fails monotonicity. Knoxville wins. Then 2 voters from "Chattanooga › Knoxville › Memphis › Nashville" move Knoxville up to "Knoxville › Chattanooga › Memphis › Nashville", and the result becomes "Memphis wins". -/
 theorem Contingent.not_monotone : ¬ Monotone @Contingent.run := fun h =>
-  absurd (h (n := 4) (List.replicate 13 [3,1,0,2] ++ List.replicate 13 [1,3,0,2] ++ List.replicate 14 [0,1,3,2] : List (Ranked 4)) ([[0,3,1,2]] ++ List.replicate 12 [3,1,0,2] ++ List.replicate 13 [1,3,0,2] ++ List.replicate 14 [0,1,3,2] : List (Ranked 4)) 0 (by native_decide) (by decide)) (by native_decide)
+  absurd (h (n := 4) (List.replicate 11 [0,1,3,2] ++ List.replicate 2 [2,3,0,1] ++ List.replicate 10 [2,0,3,1] ++ List.replicate 12 [3,0,1,2] : List (Ranked 4)) (List.replicate 11 [0,1,3,2] ++ List.replicate 2 [3,2,0,1] ++ List.replicate 10 [2,0,3,1] ++ List.replicate 12 [3,0,1,2] : List (Ranked 4)) 3 (by native_decide) (by decide)) (by native_decide)
 
 /-- Bucklin voting fails the Condorcet criterion. Memphis beats every other option head to head, but the result is "It is a tie between Memphis and Knoxville". -/
 theorem Bucklin.not_condorcet : ¬ Condorcet @Bucklin.run := fun h =>
   absurd (h (n := 4) ([[3,0,1,2]] ++ [[0,3,1,2]] ++ [[1,2,0,3]] : List (Ranked 4)) 0 (by decide)) (by native_decide)
 
-/-- Coombs' method fails the Condorcet criterion once ballots may leave options unranked. Nashville beats every other option head to head, but the result is "Memphis wins". -/
+/-- Coombs' method fails the Condorcet criterion once ballots may leave options unranked. Nashville beats every other option head to head, but the result is "Chattanooga wins". -/
 theorem Coombs.not_condorcet : ¬ Condorcet @Coombs.run := fun h =>
-  absurd (h (n := 4) (List.replicate 6 [1] ++ List.replicate 5 [0,1,3,2] ++ [[2,3]] : List (Ranked 4)) 1 (by decide)) (by native_decide)
-
-/-- Coombs' method fails the Condorcet loser criterion once ballots may leave options unranked. Nashville loses to every other option head to head, and still wins. -/
-theorem Coombs.not_loser : ¬ CondorcetLoser @Coombs.run := fun h =>
-  absurd (by native_decide) (h (n := 4) ([[3,2]] ++ List.replicate 7 [1,0,2] ++ List.replicate 2 [0,3,2,1] ++ List.replicate 6 [0,2,3] : List (Ranked 4)) 1 (by decide) (by decide))
+  absurd (h (n := 4) ([[0]] ++ List.replicate 12 [2,3] ++ [[1]] ++ List.replicate 12 [1] : List (Ranked 4)) 1 (by decide)) (by native_decide)
 
 /-- Coombs' method fails monotonicity. Nashville wins. Then 2 voters from "Knoxville › Memphis › Chattanooga › Nashville" move Nashville up to "Knoxville › Memphis › Nashville › Chattanooga", and the result becomes "Knoxville wins". -/
 theorem Coombs.not_monotone : ¬ Monotone @Coombs.run := fun h =>
@@ -99,37 +89,9 @@ theorem Dowdall.not_condorcet : ¬ Condorcet @Dowdall.run := fun h =>
 theorem Dowdall.not_loser : ¬ CondorcetLoser @Dowdall.run := fun h =>
   absurd (by native_decide) (h (n := 4) (List.replicate 8 [2,0,3,1] ++ List.replicate 7 [1,3] : List (Ranked 4)) 1 (by decide) (by decide))
 
-/-- Baldwin's method fails the majority criterion once ballots may leave options unranked. More than half the voters put Nashville first, but the result is "Knoxville wins". -/
-theorem Baldwin.not_majority : ¬ Majority @Baldwin.run := fun h =>
-  absurd (h (n := 4) (List.replicate 2 [3] ++ List.replicate 3 [1,3,0,2] : List (Ranked 4)) 1 (by decide)) (by native_decide)
-
-/-- Baldwin's method fails the Condorcet criterion once ballots may leave options unranked. Nashville beats every other option head to head, but the result is "Knoxville wins". -/
-theorem Baldwin.not_condorcet : ¬ Condorcet @Baldwin.run := fun h =>
-  absurd (h (n := 4) (List.replicate 2 [3] ++ List.replicate 3 [1,3,0,2] : List (Ranked 4)) 1 (by decide)) (by native_decide)
-
-/-- Baldwin's method fails the Condorcet loser criterion once ballots may leave options unranked. Nashville loses to every other option head to head, and still wins. -/
-theorem Baldwin.not_loser : ¬ CondorcetLoser @Baldwin.run := fun h =>
-  absurd (by native_decide) (h (n := 4) (List.replicate 10 [2,0,3,1] ++ List.replicate 4 [3,2,0] ++ List.replicate 7 [1,3] ++ List.replicate 6 [1,2] : List (Ranked 4)) 1 (by decide) (by decide))
-
 /-- Baldwin's method fails monotonicity. Nashville wins. Then 2 voters from "Knoxville › Nashville › Memphis › Chattanooga" move Nashville up to "Nashville › Knoxville › Memphis › Chattanooga", and the result becomes "Memphis wins". -/
 theorem Baldwin.not_monotone : ¬ Monotone @Baldwin.run := fun h =>
   absurd (h (n := 4) (List.replicate 2 [3,1,0,2] ++ List.replicate 12 [3,0,1,2] ++ List.replicate 14 [1,3,0,2] ++ [[2,0,1,3]] ++ List.replicate 14 [0,1,3,2] : List (Ranked 4)) (List.replicate 2 [1,3,0,2] ++ List.replicate 12 [3,0,1,2] ++ List.replicate 14 [1,3,0,2] ++ [[2,0,1,3]] ++ List.replicate 14 [0,1,3,2] : List (Ranked 4)) 1 (by native_decide) (by decide)) (by native_decide)
-
-/-- Nanson's method fails the majority criterion once ballots may leave options unranked. More than half the voters put Nashville first, but the result is "Knoxville wins". -/
-theorem Nanson.not_majority : ¬ Majority @Nanson.run := fun h =>
-  absurd (h (n := 4) (List.replicate 2 [3] ++ List.replicate 3 [1,3,0,2] : List (Ranked 4)) 1 (by decide)) (by native_decide)
-
-/-- Nanson's method fails the Condorcet criterion once ballots may leave options unranked. Nashville beats every other option head to head, but the result is "Knoxville wins". -/
-theorem Nanson.not_condorcet : ¬ Condorcet @Nanson.run := fun h =>
-  absurd (h (n := 4) (List.replicate 2 [3] ++ List.replicate 3 [1,3,0,2] : List (Ranked 4)) 1 (by decide)) (by native_decide)
-
-/-- Nanson's method fails the Condorcet loser criterion once ballots may leave options unranked. Nashville loses to every other option head to head, and still wins. -/
-theorem Nanson.not_loser : ¬ CondorcetLoser @Nanson.run := fun h =>
-  absurd (by native_decide) (h (n := 4) (List.replicate 10 [2,0,3,1] ++ List.replicate 4 [3,2,0] ++ List.replicate 7 [1,3] ++ List.replicate 6 [1,2] : List (Ranked 4)) 1 (by decide) (by decide))
-
-/-- Minimax fails the Condorcet criterion once ballots may leave options unranked. Knoxville beats every other option head to head, but the result is "It is a tie between Nashville and Knoxville". -/
-theorem Minimax.not_condorcet : ¬ Condorcet @Minimax.run := fun h =>
-  absurd (h (n := 4) (List.replicate 14 [3,2] ++ List.replicate 14 [0] ++ [[1,3,0]] : List (Ranked 4)) 3 (by decide)) (by native_decide)
 
 /-- Tideman's alternative method fails monotonicity. Knoxville wins. Then 1 voter from "Memphis › Chattanooga › Knoxville › Nashville" moves Knoxville up to "Knoxville › Memphis › Chattanooga › Nashville", and the result becomes "Chattanooga wins". -/
 theorem Tideman.not_monotone : ¬ Monotone @Tideman.run := fun h =>

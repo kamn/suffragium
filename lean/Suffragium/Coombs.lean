@@ -1,8 +1,17 @@
 import Suffragium.MajorityLemmas
 /-! Coombs' method. Mirrors `src/systems/coombs.ts`: until an option holds more than half of all
-ballots as first choices, every option tied for most last places is eliminated. A ballot's last
-place is the lowest remaining option it lists. If everyone left would go, the first choices decide. -/
+ballots as first choices, every option tied for most last places is eliminated. A ballot that ranks
+every remaining option gives its last place to the lowest of them; one that leaves some unranked
+shares its last place equally among those. If everyone left would go, the first choices decide.
+Shares are exact fractions here; the library adds floats and treats totals within 1e-9 as level. -/
 namespace Suffragium.Coombs
+
+/-- The part of ballot `b`'s last place that goes to `c`. -/
+def lastShare (remaining : List (Fin n)) (b : Ranked n) (c : Fin n) : Rat :=
+  let listed := b.filter fun x => remaining.contains x
+  let unranked := remaining.filter fun x => !listed.contains x
+  if unranked.isEmpty then (if listed.getLast? == some c then 1 else 0)
+  else if unranked.contains c then 1 / (unranked.length : Rat) else 0
 
 def count (P : Profile (Ranked n)) : Outcome n := loop (n + 1) (opts n)
 where
@@ -13,8 +22,8 @@ where
       if remaining.isEmpty then .nowinner else
       let first := memo1 (firstChoices P remaining)
       if remaining.any fun o => P.size < 2 * first o then best remaining fun o => first o else
-      let last := memo1 fun c => P.count fun b => (b.filter fun x => remaining.contains x).getLast? == some c
-      let most := (remaining.map last).foldl max 0
+      let last := memo1 fun c => P.sum fun b => lastShare remaining b c
+      let most := (remaining.map last).foldl (fun m y => if m < y then y else m) 0
       let kept := remaining.filter fun o => last o != most
       if kept.isEmpty then best remaining fun o => first o else loop fuel kept
 

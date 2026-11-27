@@ -1,7 +1,7 @@
 // Pure model for the explainer site: example electorates, how each system's page is counted and
 // animated. No DOM in here, so `bun test` can check every page against the library.
 import * as S from "../src/index";
-import { pairwise, firstChoices, bordaScores, smithSet, condorcetWinner, beats, best, lowest, toResult, topK, zeroes } from "../src/systems/helpers";
+import { pairwise, firstChoices, bordaScores, sharedBordaScores, smithSet, condorcetWinner, beats, best, lowest, toResult, topK, zeroes, combinations } from "../src/systems/helpers";
 import { dodgsonScore } from "../src/systems/dodgson";
 import { gmjScore } from "../src/systems/graduatedMajorityJudgment";
 
@@ -196,12 +196,12 @@ export const B = {
     const f = [c.uncounted()]; let rem = c.e.options, enter = "Count first choices", prev: string[] | null = null;
     for (let round = 1; ; round++) {
       const first = firstChoices(rem, c.ballots), last = zeroes(rem);
-      for (const b of c.ballots) { const listed = b.selection.filter((x: string) => rem.includes(x)); if (listed.length) last[listed[listed.length - 1]]++; }
-      const most = Math.max(...Object.values(last)), out = rem.filter((x) => last[x] === most), moved = prev ? `Ballots for ${and(prev)} moved to their next choice. ` : "";
+      for (const b of c.ballots) { const listed = b.selection.filter((x: string) => rem.includes(x)), un = rem.filter((x) => !listed.includes(x)); if (un.length) for (const x of un) last[x] += 1 / un.length; else last[listed[listed.length - 1]]++; }
+      const most = Math.max(...Object.values(last)), out = rem.filter((x) => most - last[x] < 1e-9), moved = prev ? `Ballots for ${and(prev)} moved to their next choice. ` : "";
       const o = { chip: "Round " + round, enter, majority: true, bars: c.optionBars("Ranked last by", last, [], undefined), state: [["round", String(round)], ["first choices", obj(first)], ["ranked last", obj(last)]] as [string, string][] };
       if (rem.some((x) => first[x] > c.n / 2) || out.length === rem.length) { c.claim = best(first);
         f.push(c.final(c.byOption(rem, { ...o, say: "", win: winnersOf(c.claim) }), { chip: o.chip, enter, bars: o.bars, say: moved + (rem.some((x) => first[x] > c.n / 2) ? "One option holds more than half of all ballots." : "Nothing more can be eliminated, so first choices decide.") })); return f; }
-      f.push(c.byOption(rem, { ...o, tags: Object.fromEntries(out.map((x) => [x, "most last places"])), say: `${moved}Nobody has a majority. ${and(out)} ${out.length > 1 ? "are" : "is"} ranked last on the most ballots (${most}) and ${out.length > 1 ? "are" : "is"} eliminated.` }));
+      f.push(c.byOption(rem, { ...o, tags: Object.fromEntries(out.map((x) => [x, "most last places"])), say: `${moved}Nobody has a majority. ${and(out)} ${out.length > 1 ? "are" : "is"} ranked last on the most ballots (${num(most)}) and ${out.length > 1 ? "are" : "is"} eliminated.` }));
       prev = out; rem = rem.filter((x) => !out.includes(x)); enter = "Eliminate " + out.join(" and ");
     }
   },
@@ -209,16 +209,20 @@ export const B = {
     const { options } = c.e, first = firstChoices(options, c.ballots), counts = Object.values(first).sort((a, b) => b - a);
     const st: [string, string][] = [["first choices", obj(first)], ["majority", `more than ${c.n / 2} of ${c.n}`]];
     if (counts[0] > c.n / 2) { c.claim = best(first); return [c.uncounted(), c.final(c.byOption(options, { chip: "Round 1", enter: "Count first choices", say: "", majority: true, win: winnersOf(c.claim) }), { chip: "Round 1", enter: "Count first choices", say: "One option has a majority of first choices, so there is no runoff.", state: st })]; }
-    const finalists = options.filter((x) => first[x] >= counts[1]), run2 = firstChoices(finalists, c.ballots); c.claim = best(run2);
-    return [c.uncounted(),
-      c.byOption(options, { chip: "Round 1", enter: "Count first choices", majority: true, state: st, tags: Object.fromEntries(finalists.map((x) => [x, "advances"])), say: `Nobody has a majority. ${and(finalists)} advance and everyone else is eliminated at once.` }),
+    const top = options.filter((x) => first[x] === counts[0]), pairs = top.length > 1 ? combinations(top, 2) : options.filter((x) => first[x] === counts[1]).map((x) => [top[0], x]);
+    const could = pairs.flatMap((pr) => winnersOf(best(firstChoices(pr, c.ballots)))), finalists = options.filter((x) => pairs.some((pr) => pr.includes(x))); c.claim = toResult(options.filter((x) => could.includes(x)));
+    const r1 = c.byOption(options, { chip: "Round 1", enter: "Count first choices", majority: true, state: st, tags: Object.fromEntries(finalists.map((x) => [x, "advances"])), say: `Nobody has a majority. ${and(finalists)} advance and everyone else is eliminated at once.` });
+    if (pairs.length !== 1) return [c.uncounted(), { ...r1, say: `Nobody has a majority, and a tie leaves ${pairs.length} possible pairs of finalists.` },
+      c.final(c.byOption(options, { chip: "Runoffs", enter: "Run every possible runoff", say: "", win: winnersOf(c.claim) }), { chip: "Runoffs", enter: "Run every possible runoff", say: "Each possible runoff is counted. An option that wins all of them wins; otherwise those who could win tie.", state: pairs.map((pr) => [pr.join(" v "), obj(firstChoices(pr, c.ballots))] as [string, string]) })];
+    const run2 = firstChoices(finalists, c.ballots);
+    return [c.uncounted(), r1,
       c.final(c.byOption(finalists, { chip: "Runoff", enter: "Run the runoff", say: "", win: winnersOf(c.claim) }), { chip: "Runoff", enter: "Run the runoff", say: "Each ballot counts for whichever finalist it ranks higher.", state: [["finalists", arr(finalists)], ["runoff", obj(run2)]] })];
   },
   bordaElim: (nanson: boolean) => (c: Ctx): Frame[] => {
     const f = [c.uncounted()]; let rem = c.e.options, enter = "Count Borda scores";
     for (let round = 1; ; round++) {
-      const sc = bordaScores(rem, c.ballots), vals = Object.values(sc), low = Math.min(...vals), avg = vals.reduce((a, b) => a + b, 0) / rem.length;
-      const kept = nanson ? rem.filter((x) => sc[x] >= avg) : rem.filter((x) => sc[x] !== low), out = rem.filter((x) => !kept.includes(x));
+      const sc = sharedBordaScores(rem, c.ballots), vals = Object.values(sc), low = Math.min(...vals), sum = vals.reduce((a, b) => a + b, 0), avg = sum / rem.length; // unranked options share a ballot's leftover points
+      const kept = nanson ? rem.filter((x) => sc[x] * rem.length >= sum) : rem.filter((x) => sc[x] !== low), out = rem.filter((x) => !kept.includes(x));
       const o = { chip: "Round " + round, enter, state: [["round", String(round)], ["Borda scores", obj(sc)], ...(nanson ? [["average", num(avg)] as [string, string]] : [])] as [string, string][], bars: c.optionBars("Borda score", sc, [], nanson ? { value: avg, label: "average" } : undefined, out) };
       const stop = rem.length <= 1 || (nanson ? kept.length === rem.length : kept.length === 0);
       if (stop) { c.claim = toResult(rem); f.push(c.final(c.byOption(rem, { ...o, say: "", win: winnersOf(c.claim) }), { chip: o.chip, enter, bars: { ...o.bars, rows: o.bars.rows.map((x) => ({ ...x, tone: winnersOf(c.claim).includes(x.name) ? "win" as const : undefined })) }, say: rem.length > 1 ? "Nothing more can be eliminated." : "One option is left." })); return f; }
@@ -428,8 +432,8 @@ export const DETAIL = {
   copeland: (c: Ctx, d: any): Partial<Frame> => { const o = c.e.options, s = zeroes(o);
     o.forEach((a, i) => o.slice(i + 1).forEach((b) => { if (beats(d, a, b)) s[a]++; else if (beats(d, b, a)) s[b]++; else { s[a] += 0.5; s[b] += 0.5; } }));
     c.claim = best(s); return { bars: c.optionBars("Copeland score", s, winnersOf(c.claim)), say: "Each head-to-head win is worth 1 point and each tie half a point. Most points wins." }; },
-  minimax: (c: Ctx, d: any): Partial<Frame> => { const o = c.e.options, s = Object.fromEntries(o.map((x) => [x, Math.max(0, ...o.map((y) => d[y][x]))]));
-    c.claim = lowest(s); return { bars: c.optionBars("Largest vote against it in any matchup", s, winnersOf(c.claim)), say: "For each option, find the matchup where the most ballots went against it. The option whose worst case is smallest wins." }; },
+  minimax: (c: Ctx, d: any): Partial<Frame> => { const o = c.e.options, s = Object.fromEntries(o.map((x) => [x, Math.max(0, ...o.filter((y) => beats(d, y, x)).map((y) => d[y][x]))]));
+    c.claim = lowest(s); return { bars: c.optionBars("Votes against it in its worst defeat", s, winnersOf(c.claim)), say: "For each option, find the matchup it loses with the most ballots against it. The option whose worst defeat is smallest wins; an option that loses to nobody scores 0." }; },
   black: (c: Ctx, d: any): Partial<Frame> => { const cw = condorcetWinner(c.e.options, d), s = bordaScores(c.e.options, c.ballots);
     c.claim = cw ? { result: "winner", winner: cw } : best(s); return cw ? { say: `${nm(cw)} beats every other option head to head.` } : { bars: c.optionBars("Borda score", s, winnersOf(c.claim)), say: "No option beats every other, so the Borda count decides." }; },
   dasguptaMaskin: (c: Ctx, d: any): Partial<Frame> => { const sm = smithSet(c.e.options, d), s = bordaScores(sm, c.ballots);

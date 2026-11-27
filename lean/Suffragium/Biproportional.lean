@@ -4,8 +4,10 @@ Sainte-Laguë over the whole country; then a divisor per region and per party is
 (regions first, then parties, up to 1000 rounds) until `round(votes / (regionDivisor × partyDivisor))`
 gives every region and every party exactly its seats. Each divisor is found by the same 200-step
 bisection as the TypeScript, stopping at the first midpoint that fits; halves round up, as
-`Math.round` does. Rounding ties can make the targets unreachable; the result then misses some
-region or party total, as the library's does.
+`Math.round` does. Rounding ties can make the targets unreachable by scaling. The library then repairs
+the table by moving single seats across the nearest rounding boundary until every total is met;
+this file models the scaling loop only, without that repair, so its result can miss some region or
+party total where the library's does not.
 Deliberate differences:
 * All arithmetic is exact (`Rat`), where the TypeScript uses floats.
 * Bisection starts from `[10⁻⁹, ⌈2·Σvalues + 1⌉]`; the TypeScript's upper end is `2·Σvalues + 1`

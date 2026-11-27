@@ -64,6 +64,7 @@ export const PROPS: Prop[] = [
       if (!n) return false;
       if (res.result === "seats") return sum(res.seats) === p.seats || bad(`${p.seats} seats were asked for but ${sum(res.seats)} were awarded`);
       if (res.result === "mixed") return (t.en.key === "mmp" ? sum(res.seats) >= DISTRICTS.length + p.seats : sum(res.seats) === Object.keys(res.districtWinners).length + p.seats) || bad(`The seats do not add up to the districts won plus ${p.seats} list seats`);
+      if (Object.keys(REGIONS).some((rg) => !e.groups.some((g) => g.region === rg && g.count))) return false; // a region nobody voted in cannot be given seats
       const off = Object.keys(REGIONS).find((rg) => sum(res.seats[rg]) !== REGIONS[rg]); return off === undefined || bad(`${off} should get exactly ${REGIONS[off]} seats`); } },
   { key: "anonymity", name: "Ballot order does not matter", says: "Counting the same ballots in a different order gives the same result.", fits: counted,
     check: (t) => t.e.groups.length > 1 && same(t, { ...t.e, groups: [...t.e.groups].reverse().map((g) => (g.delegate === undefined ? g : { ...g, delegate: t.e.groups.length - 1 - g.delegate })) }, "Same ballots, reversed", "When the same ballots are counted in the opposite order", true) },

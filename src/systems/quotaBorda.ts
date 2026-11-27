@@ -11,6 +11,7 @@ import { bordaScores } from "./helpers";
 // Droop quota. For r = 1, 2, ...: voters whose top r choices are the same set S form a solid
 // coalition; each full quota of them guarantees one seat (up to r) from S, filled by Borda score.
 // Seats still empty go to the highest Borda scores.
+// Coalitions of one size are served largest first, then in option order, so ballot order never matters.
 // ponytail: coalitions are checked in rank order, not Dummett's full mutual-majority bookkeeping
 export const getElectionResults = (election: RankedCommitteeElection): MultiWinnerResult => {
   const { options, seats } = election.definition;
@@ -24,11 +25,15 @@ export const getElectionResults = (election: RankedCommitteeElection): MultiWinn
     const coalitions = new Map<string, number>();
     for (const b of ballots) {
       if (b.selection.length === 0) continue;
-      const key = JSON.stringify([...b.selection.slice(0, r)].sort());
+      const key = JSON.stringify(b.selection.slice(0, r).map((x) => options.indexOf(x)).sort((a, c) => a - c));
       coalitions.set(key, (coalitions.get(key) ?? 0) + 1);
     }
-    for (const [key, count] of coalitions) {
-      const group: Array<string> = JSON.parse(key);
+    const inOrder = [...coalitions].map(([key, count]) => [JSON.parse(key) as Array<number>, count] as const).sort((x, y) => {
+      const differ = x[0].findIndex((v, i) => v !== y[0][i]);
+      return y[1] - x[1] || (differ < 0 ? x[0].length - y[0].length : x[0][differ] - (y[0][differ] ?? -1));
+    });
+    for (const [members, count] of inOrder) {
+      const group = members.map((i) => options[i]);
       const owed = Math.min(group.length, Math.floor(count / quota)) - group.filter((x) => winners.includes(x)).length;
       for (const x of byBorda(group.filter((x) => !winners.includes(x))).slice(0, Math.max(0, owed))) {
         if (winners.length < k) winners.push(x);

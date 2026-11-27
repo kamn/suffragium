@@ -1,7 +1,9 @@
 import Suffragium.MajorityLemmas
 /-! Contingent vote. Mirrors `src/systems/contingent.ts`: an option with more than half of all
-ballots as first choices wins outright; otherwise every option with at least the second-highest
-first-choice count (so ties for second all advance) goes to a runoff counted from the same ballots. -/
+ballots as first choices wins outright; otherwise the top two go to a runoff counted from the same
+ballots. When a tie allows several pairs of finalists (any two of those level in first place, or the
+leader with each of those level in second), every pair's runoff is run, and the options that win or
+tie at least one of them are the result: one alone wins, several tie. -/
 namespace Suffragium.Contingent
 
 def count (P : Profile (Ranked n)) : Outcome n :=
@@ -9,9 +11,17 @@ def count (P : Profile (Ranked n)) : Outcome n :=
   let first := memo1 (firstChoices P (opts n))
   let counts := ((opts n).map first).mergeSort fun a b => decide (b ≤ a)
   if P.size < 2 * counts.headD 0 then best (opts n) fun o => first o else
-  let finalists := (opts n).filter fun o => counts.getD 1 0 ≤ first o
-  let runoff := memo1 (firstChoices P finalists)
-  best finalists fun o => runoff o
+  let top := (opts n).filter fun o => first o == counts.headD 0
+  let pairs := match top with
+    | [t] => ((opts n).filter fun o => first o == counts.getD 1 0).map fun o => [t, o]
+    | _ => combinations top 2
+  let winners := pairs.flatMap fun pair =>
+    let runoff := memo1 (firstChoices P pair)
+    match best pair fun o => runoff o with
+    | .winner w => [w]
+    | .tie ws => ws
+    | _ => []
+  toResult ((opts n).filter fun o => winners.contains o)
 
 def run (ballots : List (Ranked n)) : Outcome n := count (.of ballots)
 

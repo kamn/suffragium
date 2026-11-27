@@ -12,7 +12,7 @@ export const castBallot = castWith<SeatsDefinition, RankedBallot>(validRanked);
 // theorem that is the minimum over subsets T of A of (voters preferring some member of T to b) / |T|.
 // The winning committee is the Schulze winner over these links.
 // ponytail: no "proportional completion" for partial ballots (unranked = below every ranked option);
-// exponential in options and seats; a tied result returns the first committee
+// exponential in options and seats; committees still tied go to the one holding the most first choices, then list order
 export const getElectionResults = (election: RankedCommitteeElection): MultiWinnerResult => {
   const { options, seats } = election.definition;
   const { ballots } = election;
@@ -33,6 +33,8 @@ export const getElectionResults = (election: RankedCommitteeElection): MultiWinn
   const differByOne = (a: Array<string>, b: Array<string>) => a.filter((x) => !b.includes(x)).length === 1;
   const n: Record<string, Record<string, number>> = Object.fromEntries(keys.map((k) => [k, {}]));
   committees.forEach((a, i) => committees.forEach((b, j) => (n[keys[i]][keys[j]] = i !== j && differByOne(a, b) ? strength(a, b) : 0)));
-  const [winner] = schulzeWinners(keys, (x, y) => (n[x][y] > n[y][x] ? n[x][y] : 0));
+  const tied = schulzeWinners(keys, (x, y) => (n[x][y] > n[y][x] ? n[x][y] : 0));
+  const first = (key: string) => ballots.filter((v) => v.selection.length > 0 && (JSON.parse(key) as Array<string>).includes(v.selection[0])).length;
+  const winner = tied.reduce((a, b) => (first(b) > first(a) ? b : a));
   return { result: "winners", winners: JSON.parse(winner) };
 };

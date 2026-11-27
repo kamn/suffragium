@@ -9,14 +9,14 @@ export const castBallot = castWith<SeatsDefinition, RankedBallot>(validRanked);
 
 const EPSILON = 1e-9;
 
-// Hare quota n/k. Look at each voter's top 1, then top 2, ... choices. Whenever a candidate's
+// Droop quota, floor(n / (k + 1)) + 1. Look at each voter's top 1, then top 2, ... choices. Whenever a candidate's
 // supporters (weighted) reach the quota, elect it and spend one quota of their weight proportionally.
 // ponytail: seats left after every rank is exhausted go to the best-supported remaining candidates
 export const getElectionResults = (election: RankedCommitteeElection): MultiWinnerResult => {
   const { options, seats } = election.definition;
   const { ballots } = election;
   const k = Math.min(seats, options.length);
-  const quota = ballots.length / seats;
+  const quota = Math.floor(ballots.length / (seats + 1)) + 1;
   const weights = ballots.map(() => 1);
   const winners: Array<string> = [];
   let support = zeroes(options);

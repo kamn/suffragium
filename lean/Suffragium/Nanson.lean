@@ -1,8 +1,9 @@
-import Suffragium.Basic
+import Suffragium.Baldwin
 /-! Nanson's method. Mirrors `src/systems/nanson.ts`: while more than one option remains, drop
 every option whose Borda score (recounted among those remaining) is below the average; stop when
-nobody is below it. Whoever is left wins or ties. "Below average" is compared in whole numbers:
-`score * remaining < sum`. -/
+nobody is below it. Whoever is left wins or ties. The scores are the shared Borda scores of
+`Baldwin.lean` (unranked options share a ballot's leftover points), kept doubled. "Below average" is
+compared without dividing, as in the library: `score * remaining < sum`. -/
 namespace Suffragium.Nanson
 
 def count (P : Profile (Ranked n)) : Outcome n := loop n (opts n)
@@ -12,7 +13,7 @@ where
     | 0, remaining => toResult remaining
     | fuel + 1, remaining =>
       if remaining.length ≤ 1 then toResult remaining else
-      let scores := memo1 (bordaScores P remaining)
+      let scores := memo1 (Baldwin.sharedBorda2 P remaining)
       let sum := (remaining.map scores).sum
       let kept := remaining.filter fun o => sum ≤ scores o * remaining.length
       if kept.length == remaining.length then toResult remaining else loop fuel kept
