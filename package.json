@@ -6,7 +6,9 @@
   "types": "dist/index.d.ts",
   "scripts": {
     "test": "bun test",
-    "build": "tsc"
+    "build": "tsc",
+    "site": "bun site/server.ts",
+    "lean": "lean/build.sh"
   },
   "author": "Kamn",
   "license": "ISC",

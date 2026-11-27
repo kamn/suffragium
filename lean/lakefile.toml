@@ -1,0 +1,9 @@
+name = "suffragium"
+defaultTargets = ["Suffragium", "check"]
+
+[[lean_lib]]
+name = "Suffragium"
+
+[[lean_exe]]
+name = "check"
+root = "Main"

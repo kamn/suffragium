@@ -1,0 +1,40 @@
+// Every page, on every example electorate: the animation builds, every dot has a place,
+// and where the page counts the result itself it agrees with the library.
+import { test, expect } from "bun:test";
+import { CATALOG } from "./catalog";
+import { presetsFor, run, makeCtx, Electorate, Entry } from "./model";
+
+const check = (en: Entry, e: Electorate, seats: number) => {
+  const p = { seats, seed: 7 }, res = run(en, e, p), c = makeCtx(en, e, p, res), frames = en.build(c);
+  expect(frames.length).toBeGreaterThan(1);
+  for (const f of frames) {
+    expect(f.at.length).toBe(c.n);
+    const keys = new Set(f.cols.map((x) => x.key));
+    if (f.cols.length) for (const k of f.at) expect(keys.has(k)).toBe(true);
+    expect(typeof f.say).toBe("string");
+  }
+  if (c.claim !== undefined) expect(c.claim).toEqual(res);
+};
+
+test("catalog covers every library module", async () => {
+  const S = await import("../src/index");
+  expect(Object.keys(S).filter((m) => !CATALOG.some((e) => e.mod === m))).toEqual([]);
+  expect(new Set(CATALOG.map((e) => e.key)).size).toBe(CATALOG.length);
+});
+
+for (const en of CATALOG)
+  test(`${en.key} builds and matches the library`, () => {
+    for (const e of presetsFor(en)) {
+      check(en, e, en.seats ?? 1);
+      if (en.seats) for (const s of [1, 2]) check(en, e, s);
+      // nudge the group sizes around so ties and reorderings get exercised too
+      for (let k = 1; k <= (en.key === "dodgson" ? 0 : 6); k++) { // dodgson's search is slow; presets are enough
+        const groups = e.groups.map((g) => ({ ...g }));
+        if (groups.length < 2) continue;
+        const a = k % groups.length, b = (k * 2 + 1) % groups.length, d = Math.min(groups[a].count, k * 3);
+        if (a === b) continue;
+        groups[a].count -= d; groups[b].count += d;
+        check(en, { ...e, groups }, en.seats ?? 1);
+      }
+    }
+  }, 30000);

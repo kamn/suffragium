@@ -24,7 +24,12 @@ Supports the following vote counting systems
 
 ## Examples
 
-See the test files
+See the test files, or run the explainer site: `bun run site`, then open http://localhost:3000. It has one page per system with a step-by-step example election, the decisions an implementer has to make, and the source.
+
+## Checks
+
+- `bun test` runs the unit tests, the site's page checks and the property tests in `site/properties.ts`: every system is run on random elections against voting-theory criteria (majority, Condorcet, monotonicity, quota rule, ballot order not mattering, and so on). A failure is shrunk to a small election, and each page shows the ones found for its system.
+- `lean/` holds a Lean 4 model of every system (`lean/Suffragium/<Name>.lean`) with theorems about it. `bun run lean` builds it (needs [elan](https://github.com/leanprover/elan); no other dependencies). Once built, `bun test` also runs `lean/check.test.ts`, which feeds the Lean model and the TypeScript the same elections and requires the same results.
 
 ## Why and Direction
 For the fun of it but there are some additional advantages over similar libraries like  
