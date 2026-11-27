@@ -1,13 +1,13 @@
 // https://en.wikipedia.org/wiki/Random_ballot (multi-winner variant)
 import { MultiWinnerResult } from "../generic";
 import { Random, MersenneTwister19937 } from "random-js";
-import { dedup, startElection as start, castWith, validSingle, SeatsDefinition, Election, SingleBallot } from "./helpers";
+import { dedup, validSeats, startElection as start, castWith, validSingle, SeatsDefinition, Election, SingleBallot } from "./helpers";
 
 export type MultipleRandomBallotsDefinition = SeatsDefinition & { seed: number };
 export type MultipleRandomBallotsElection = Election<MultipleRandomBallotsDefinition, SingleBallot>;
 export const createDefinition = (seed: number, options: Array<string>, seats: number): MultipleRandomBallotsDefinition => ({
   options: dedup(options),
-  seats,
+  seats: validSeats(seats),
   seed,
 });
 export const startElection = (definition: MultipleRandomBallotsDefinition): MultipleRandomBallotsElection =>

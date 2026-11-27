@@ -99,5 +99,5 @@ test("Basic IRV Tie - 1", () => {
   election = repeatBallot(election, ballotMemphis, 10, castBallot);
   election = repeatBallot(election, ballotNashville, 10, castBallot);
   const result = getElectionResults(election);
-  expect(result.result).toBe("nowinner");
+  expect(result).toEqual({ result: "tie", ties: ["Memphis", "Nashville"] });
 });

@@ -1,10 +1,10 @@
 // https://en.wikipedia.org/wiki/CPO-STV
 import { MultiWinnerResult } from "../generic";
-import { dedup, startElection, castWith, validRanked, zeroes, combinations, schulzeWinners, SeatsDefinition, Election, RankedBallot } from "./helpers";
+import { dedup, validSeats, startElection, castWith, validRanked, zeroes, combinations, schulzeWinners, SeatsDefinition, Election, RankedBallot } from "./helpers";
 
 export { startElection };
 export type RankedCommitteeElection = Election<SeatsDefinition, RankedBallot>;
-export const createDefinition = (options: Array<string>, seats: number): SeatsDefinition => ({ options: dedup(options), seats });
+export const createDefinition = (options: Array<string>, seats: number): SeatsDefinition => ({ options: dedup(options), seats: validSeats(seats) });
 export const castBallot = castWith<SeatsDefinition, RankedBallot>(validRanked);
 
 const EPSILON = 1e-9;
@@ -44,8 +44,9 @@ export const getElectionResults = (election: RankedCommitteeElection): MultiWinn
   committees.forEach((a, i) =>
     committees.slice(i + 1).forEach((b, j) => {
       const [sa, sb] = compare(election.ballots, a, b, quota);
-      margin[keys[i]][keys[i + 1 + j]] = sa - sb;
-      margin[keys[i + 1 + j]][keys[i]] = sb - sa;
+      const m = Math.round((sa - sb) / EPSILON) * EPSILON; // level scores must compare level whatever order the ballots were added in
+      margin[keys[i]][keys[i + 1 + j]] = m;
+      margin[keys[i + 1 + j]][keys[i]] = -m;
     })
   );
   const [winner] = schulzeWinners(keys, (x, y) => Math.max(0, margin[x][y]));

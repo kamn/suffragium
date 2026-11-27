@@ -1,6 +1,6 @@
 // https://en.wikipedia.org/wiki/Cumulative_voting
 import { MultiWinnerResult } from "../generic";
-import { dedup, startElection as start, castWith, validScores, zeroes, topK, SeatsDefinition, Election, ScoreBallot } from "./helpers";
+import { dedup, validSeats, startElection as start, castWith, validScores, zeroes, topK, SeatsDefinition, Election, ScoreBallot } from "./helpers";
 
 export type CumulativeDefinition = SeatsDefinition & { points: number };
 export type CumulativeElection = Election<CumulativeDefinition, ScoreBallot>;
@@ -8,7 +8,7 @@ export const startElection = (definition: CumulativeDefinition): CumulativeElect
 
 export const createDefinition = (options: Array<string>, seats: number, points: number): CumulativeDefinition => ({
   options: dedup(options),
-  seats,
+  seats: validSeats(seats),
   points,
 });
 

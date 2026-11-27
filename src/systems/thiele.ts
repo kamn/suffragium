@@ -1,14 +1,14 @@
 // https://en.wikipedia.org/wiki/Thiele%27s_voting_rules
 // weights [1, 1/2, 1/3, ...] = PAV, [1, 1, 1, ...] = block approval, [1, 0, 0, ...] = Chamberlin–Courant.
 import { MultiWinnerResult } from "../generic";
-import { dedup, startElection, castWith, validRanked, combinations, SeatsDefinition, Election, RankedBallot } from "./helpers";
+import { dedup, validSeats, startElection, castWith, validRanked, combinations, SeatsDefinition, Election, RankedBallot } from "./helpers";
 
 export { startElection };
 export type ThieleDefinition = SeatsDefinition & { weights: Array<number> };
 export type ThieleElection = Election<ThieleDefinition, RankedBallot>;
 export const createDefinition = (options: Array<string>, seats: number, weights: Array<number>): ThieleDefinition => ({
   options: dedup(options),
-  seats,
+  seats: validSeats(seats),
   weights,
 });
 // Each ballot lists the options the voter approves of.

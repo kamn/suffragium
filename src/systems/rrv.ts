@@ -1,6 +1,6 @@
 // https://en.wikipedia.org/wiki/Reweighted_range_voting
 import { MultiWinnerResult } from "../generic";
-import { dedup, startElection as start, castWith, validScores, scoreOf, zeroes, topK, SeatsDefinition, Election, ScoreBallot } from "./helpers";
+import { dedup, validSeats, startElection as start, castWith, validScores, scoreOf, zeroes, topK, SeatsDefinition, Election, ScoreBallot } from "./helpers";
 
 export type RrvDefinition = SeatsDefinition & { maxScore: number };
 export type RrvElection = Election<RrvDefinition, ScoreBallot>;
@@ -8,7 +8,7 @@ export const startElection = (definition: RrvDefinition): RrvElection => start<R
 
 export const createDefinition = (options: Array<string>, seats: number, maxScore: number): RrvDefinition => ({
   options: dedup(options),
-  seats,
+  seats: validSeats(seats),
   maxScore,
 });
 export const castBallot = castWith((d: RrvDefinition, b: ScoreBallot) => validScores(d, b, d.maxScore));

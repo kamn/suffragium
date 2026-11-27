@@ -1,10 +1,10 @@
 // https://en.wikipedia.org/wiki/Schulze_STV
 import { MultiWinnerResult } from "../generic";
-import { dedup, startElection, castWith, validRanked, zeroes, combinations, schulzeWinners, SeatsDefinition, Election, RankedBallot } from "./helpers";
+import { dedup, validSeats, startElection, castWith, validRanked, zeroes, combinations, schulzeWinners, SeatsDefinition, Election, RankedBallot } from "./helpers";
 
 export { startElection };
 export type RankedCommitteeElection = Election<SeatsDefinition, RankedBallot>;
-export const createDefinition = (options: Array<string>, seats: number): SeatsDefinition => ({ options: dedup(options), seats });
+export const createDefinition = (options: Array<string>, seats: number): SeatsDefinition => ({ options: dedup(options), seats: validSeats(seats) });
 export const castBallot = castWith<SeatsDefinition, RankedBallot>(validRanked);
 
 // Committees A = S+a and B = S+b differing by one candidate are compared by the largest z such

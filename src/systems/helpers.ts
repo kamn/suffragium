@@ -12,6 +12,12 @@ export type SingleBallot = { selection: string };
 export type RankedBallot = { selection: Array<string> };
 export type ScoreBallot = { selection: Array<{ selection: string; score: number }> };
 
+// Seat counts must be whole and non-negative; anything else is a programming error, so throw.
+export const validSeats = (seats: number): number => {
+  if (!Number.isInteger(seats) || seats < 0) throw new RangeError(`seats must be a non-negative integer, got ${seats}`);
+  return seats;
+};
+
 export const createDefinition = (options: Array<string>): Definition => ({
   options: dedup(options),
 });
@@ -63,9 +69,10 @@ export const best = (scores: Record<string, number>, sign = 1): ElectionResult =
 export const lowest = (scores: Record<string, number>) => best(scores, -1);
 
 // ponytail: ties at the cut are broken by option order; no random/lot tie-break
+// Scores within EPSILON count as level, so float rounding from the order ballots were added can't reorder them.
 export const topK = (scores: Record<string, number>, k: number): Array<string> =>
   Object.keys(scores)
-    .sort((a, b) => scores[b] - scores[a])
+    .sort((a, b) => (Math.abs(scores[b] - scores[a]) < EPSILON ? 0 : scores[b] - scores[a]))
     .slice(0, k);
 
 // Count each ballot for its highest-ranked option still in `remaining`.
@@ -118,10 +125,12 @@ export const allocateSeats = (
   divisor: (seatsSoFar: number) => number
 ): Record<string, number> => {
   const won = zeroes(Object.keys(votes));
+  const parties = Object.keys(votes).filter((p) => votes[p] > 0); // no votes, no seats
+  if (parties.length === 0) return won;
+  const quotient = (p: string) => votes[p] / divisor(won[p]); // divisor 0 → Infinity
   for (let i = 0; i < seats; i++) {
-    const quotient = (p: string) => (votes[p] === 0 ? 0 : votes[p] / divisor(won[p])); // divisor 0 → Infinity
-    const [next] = topK(Object.fromEntries(Object.keys(votes).map((p) => [p, quotient(p)])), 1);
-    if (next === undefined) break;
+    // Equal quotients (incl. several at Infinity) go to the party with more votes, then option order.
+    const next = parties.reduce((a, b) => (quotient(b) > quotient(a) || (quotient(b) === quotient(a) && votes[b] > votes[a]) ? b : a));
     won[next]++;
   }
   return won;

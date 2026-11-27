@@ -1,10 +1,10 @@
 // https://en.wikipedia.org/wiki/Expanding_approvals_rule
 import { MultiWinnerResult } from "../generic";
-import { dedup, startElection, castWith, validRanked, zeroes, topK, SeatsDefinition, Election, RankedBallot } from "./helpers";
+import { dedup, validSeats, startElection, castWith, validRanked, zeroes, topK, SeatsDefinition, Election, RankedBallot } from "./helpers";
 
 export { startElection };
 export type RankedCommitteeElection = Election<SeatsDefinition, RankedBallot>;
-export const createDefinition = (options: Array<string>, seats: number): SeatsDefinition => ({ options: dedup(options), seats });
+export const createDefinition = (options: Array<string>, seats: number): SeatsDefinition => ({ options: dedup(options), seats: validSeats(seats) });
 export const castBallot = castWith<SeatsDefinition, RankedBallot>(validRanked);
 
 const EPSILON = 1e-9;

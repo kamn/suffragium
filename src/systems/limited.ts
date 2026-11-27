@@ -1,7 +1,7 @@
 // https://en.wikipedia.org/wiki/Limited_voting
 // Also covers SNTV (votesPerBallot = 1), block voting (votesPerBallot = seats) and block approval (unlimited).
 import { MultiWinnerResult } from "../generic";
-import { dedup, startElection, castWith, validRanked, zeroes, topK, SeatsDefinition, Election, RankedBallot } from "./helpers";
+import { dedup, validSeats, startElection, castWith, validRanked, zeroes, topK, SeatsDefinition, Election, RankedBallot } from "./helpers";
 
 export { startElection };
 export type LimitedDefinition = SeatsDefinition & { votesPerBallot: number };
@@ -9,7 +9,7 @@ export type LimitedElection = Election<LimitedDefinition, RankedBallot>;
 
 export const createDefinition = (options: Array<string>, seats: number, votesPerBallot: number): LimitedDefinition => ({
   options: dedup(options),
-  seats,
+  seats: validSeats(seats),
   votesPerBallot,
 });
 // https://en.wikipedia.org/wiki/Single_non-transferable_vote

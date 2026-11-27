@@ -1,10 +1,11 @@
 import { Result, ElectionResult } from "../generic";
-import { dedup, zeroes, scoreOf, best, toResult } from "./helpers";
+import { dedup, zeroes, scoreOf, best, toResult, validScores } from "./helpers";
 
 // https://en.wikipedia.org/wiki/STAR_voting
 
 export type StarsElectionDefinition = {
   options: Array<string>;
+  maxScore: number;
 };
 
 export type StarsVote = {
@@ -21,11 +22,14 @@ export type StarsElection = {
   ballots: Array<StarsBallot>;
 };
 
+// Scores run from 0 to maxScore (0-5 is the standard STAR ballot).
 export const createDefinition = (
-  options: Array<string>
+  options: Array<string>,
+  maxScore = 5
 ): StarsElectionDefinition => {
   return {
     options: dedup(options),
+    maxScore,
   };
 };
 
@@ -39,9 +43,7 @@ export const startElection = (
 };
 
 const isValidBallot = (election: StarsElection, ballot: StarsBallot) => {
-  return ballot.selection.reduce((r, x) => {
-    return r && election.definition.options.includes(x.selection);
-  }, true);
+  return validScores(election.definition, ballot, election.definition.maxScore);
 };
 
 export const castBallot = (

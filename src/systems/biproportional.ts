@@ -1,6 +1,6 @@
 // https://en.wikipedia.org/wiki/Biproportional_apportionment
 import { RegionSeatResult } from "../generic";
-import { dedup, startElection as start, castWith, zeroes, allocateSeats, Definition, Election } from "./helpers";
+import { dedup, validSeats, startElection as start, castWith, zeroes, allocateSeats, Definition, Election } from "./helpers";
 
 export type BiproportionalDefinition = Definition & { regions: Record<string, number> };
 export type BiproportionalBallot = { selection: string; region: string };
@@ -9,7 +9,7 @@ export type BiproportionalElection = Election<BiproportionalDefinition, Bipropor
 // Options are parties; regions maps each region to its seat count.
 export const createDefinition = (parties: Array<string>, regions: Record<string, number>): BiproportionalDefinition => ({
   options: dedup(parties),
-  regions,
+  regions: Object.fromEntries(Object.entries(regions).map(([r, seats]) => [r, validSeats(seats)])),
 });
 export const startElection = (definition: BiproportionalDefinition): BiproportionalElection =>
   start<BiproportionalDefinition, BiproportionalBallot>(definition);

@@ -1,6 +1,6 @@
 // https://en.wikipedia.org/wiki/Largest_remainders_method
 import { SeatResult } from "../generic";
-import { dedup, startElection as start, castWith, validSingle, zeroes, topK, SeatsDefinition, Election, SingleBallot } from "./helpers";
+import { dedup, validSeats, startElection as start, castWith, validSingle, zeroes, topK, SeatsDefinition, Election, SingleBallot } from "./helpers";
 
 const quotas = {
   hare: (votes: number, seats: number) => votes / seats,
@@ -16,7 +16,7 @@ export const createDefinition = (
   parties: Array<string>,
   seats: number,
   quota: keyof typeof quotas = "hare"
-): LargestRemainderDefinition => ({ options: dedup(parties), seats, quota });
+): LargestRemainderDefinition => ({ options: dedup(parties), seats: validSeats(seats), quota });
 export const startElection = (definition: LargestRemainderDefinition): LargestRemainderElection =>
   start<LargestRemainderDefinition, SingleBallot>(definition);
 export const castBallot = castWith<LargestRemainderDefinition, SingleBallot>(validSingle);

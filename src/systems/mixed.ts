@@ -2,7 +2,7 @@
 // Parallel voting: https://en.wikipedia.org/wiki/Parallel_voting
 // Mixed-member proportional / additional member: https://en.wikipedia.org/wiki/Mixed-member_proportional_representation
 import { MixedResult } from "../generic";
-import { dedup, startElection as start, castWith, zeroes, topK, allocateSeats, Definition, Election } from "./helpers";
+import { dedup, validSeats, startElection as start, castWith, zeroes, topK, allocateSeats, Definition, Election } from "./helpers";
 
 export type MixedDefinition = Definition & {
   kind: "parallel" | "mmp";
@@ -20,7 +20,7 @@ const create =
     kind,
     options: dedup(parties),
     districts,
-    listSeats,
+    listSeats: validSeats(listSeats),
   });
 export const createParallelDefinition = create("parallel");
 export const createMmpDefinition = create("mmp");
@@ -40,7 +40,7 @@ export const getElectionResults = (election: MixedElection): MixedResult => {
     const votes = zeroes(Object.keys(candidates));
     for (const b of election.ballots) if (b.district === district) votes[b.candidate]++;
     const [winner] = topK(votes, 1);
-    if (winner === undefined) continue;
+    if (winner === undefined || votes[winner] === 0) continue;
     districtWinners[district] = winner;
     seats[candidates[winner]]++;
   }

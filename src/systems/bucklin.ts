@@ -1,5 +1,5 @@
 import { Result, ElectionResult } from "../generic";
-import { dedup } from "./helpers";
+import { dedup, validRanked, best } from "./helpers";
 
 // https://en.wikipedia.org/wiki/Bucklin_voting
 
@@ -34,9 +34,7 @@ export const startElection = (
 };
 
 const isValidBallot = (election: BucklinElection, ballot: BucklinBallot) => {
-  return ballot.selection.reduce((r, x) => {
-    return r && election.definition.options.includes(x);
-  }, true);
+  return validRanked(election.definition, ballot);
 };
 
 export const castBallot = (
@@ -113,11 +111,7 @@ const getElectionResultsRecur = (
   }, results);
 
   if (hasMajority(newResults, totalBallots)) {
-    const majorityWinner = getMajority(newResults, totalBallots);
-    return {
-      result: "winner",
-      winner: majorityWinner,
-    };
+    return best(newResults); // several level at the top is a tie, not whichever sorts first
   } else {
     return getElectionResultsRecur(
       election,
