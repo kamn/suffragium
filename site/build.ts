@@ -22,19 +22,28 @@ const { presetsFor, run } = await import("./model");
 const { propsFor, hunt, canBePartial, plain } = await import("./properties");
 const site = (process.env.SITE_URL ?? "https://suffragium.kamn.workers.dev").replace(/\/$/, ""), page = (key: string) => `${site}/?system=${key}`;
 const put = (path: string, body: string) => Bun.write(`${out}/${path}`, body);
+// Search for Agents: the endpoint (answered by worker.ts from search.json) is advertised in the page head and in each markdown page's front matter
+const AGENT = { instructions: "Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.",
+  endpoint: `${site}/.well-known/search?q={query}`, method: "GET", documentation: "https://developers.cloudflare.com/ai-search/how-to/search-for-agents/" };
+const front = `---\nagent:\n${Object.entries(AGENT).map(([k, v]) => `  ${k}: ${JSON.stringify(v)}`).join("\n")}\n---\n\n`, docs: { name: string; url: string; lede: string; text: string }[] = [];
+const html = await Bun.file(`${out}/index.html`).text(), metas = Object.entries(AGENT).map(([k, v]) => `<meta name="agent:${k}" content="${v}">`).join("");
+if (!html.includes("</head>")) throw new Error("no </head> in the built page");
+await put("index.html", html.replace("</head>", `${metas}</head>`));
 
 for (const en of CATALOG) {
   const p = { seats: en.seats ?? 1, seed: 7 }, tries = en.key === "dodgson" ? 15 : 150;
   const props = propsFor(en).map((x) => { let r = hunt(en, x, 0, tries), partial = false; if (!r.counter && canBePartial(en)) { r = hunt(en, x, 0, tries, true); partial = true; }
     return `- **${x.name}.** ${x.says} ${r.counter ? `Breaks${partial ? " once ballots may leave options unranked" : ""}: ${r.counter.why}.` : `Held in every random election tried.`}`; });
-  await put(`md/${en.key}.md`, [`# ${en.name}`, en.lede, en.aka ? `Also called ${en.aka}.` : "", `- Ballot: ${BALLOT[en.kind]}\n- Counting cost: ${en.cost}\n- Library module: \`${en.mod}\``,
+  const md = [`# ${en.name}`, en.lede, en.aka ? `Also called ${en.aka}.` : "", `- Ballot: ${BALLOT[en.kind]}\n- Counting cost: ${en.cost}\n- Library module: \`${en.mod}\``,
     `## How it counts`, en.steps.map((x, i) => `${i + 1}. ${x}`).join("\n"),
     `## Decisions the rules leave to you`, en.decisions.map((k) => `- **${DECISIONS[k][0]}.** ${DECISIONS[k][1]}`).join("\n"),
     `## Example elections`, presetsFor(en).map((e) => { try { return `- ${e.name}: ${plain(run(en, e, p))}.`; } catch { return ""; } }).filter(Boolean).join("\n"),
     `## Properties`, `Checked on random elections with the library; failures are shrunk to a small election.`, props.join("\n"),
-    `## Code`, `- TypeScript reference implementation: ${site}/source/${en.mod}\n- Lean 4 model and proofs: ${site}/lean/${en.mod}\n- Interactive page (step-by-step count, test vectors, WebMCP tools): ${page(en.key)}`].filter(Boolean).join("\n\n") + "\n");
+    `## Code`, `- TypeScript reference implementation: ${site}/source/${en.mod}\n- Lean 4 model and proofs: ${site}/lean/${en.mod}\n- Interactive page (step-by-step count, test vectors, WebMCP tools): ${page(en.key)}`].filter(Boolean).join("\n\n") + "\n";
+  await put(`md/${en.key}.md`, front + md); docs.push({ name: en.name, url: page(en.key), lede: en.lede, text: md });
 }
-await put("md/index.md", [`# Suffragium`, `${CATALOG.length} voting systems, one page each: what it is, how it counts, the decisions an implementer has to make, property-test results, and a TypeScript implementation with a Lean model. Request any page with \`Accept: text/markdown\` to get it as markdown.`,
+await put("search.json", JSON.stringify(docs));
+await put("md/index.md", front + [`# Suffragium`, `${CATALOG.length} voting systems, one page each: what it is, how it counts, the decisions an implementer has to make, property-test results, and a TypeScript implementation with a Lean model. Request any page with \`Accept: text/markdown\` to get it as markdown.`,
   ...CATEGORIES.map((cat) => `## ${cat}\n\n` + CATALOG.filter((e) => e.cat === cat).map((e) => `- [${e.name}](${page(e.key)}): ${e.lede}`).join("\n"))].join("\n\n") + "\n");
 
 const BOTS = ["OAI-SearchBot", "Claude-SearchBot", "PerplexityBot", "GPTBot", "ClaudeBot", "Google-Extended", "Applebot-Extended", "CCBot", "Bytespider", "Amazonbot", "ChatGPT-User", "Claude-User", "Perplexity-User"];

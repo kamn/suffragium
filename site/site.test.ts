@@ -38,3 +38,12 @@ for (const en of CATALOG)
       }
     }
   }, 30000);
+
+test("agent search ranks the named system first and reports no results plainly", async () => {
+  const { search } = await import("./worker");
+  const docs = [{ name: "Borda", url: "/b", lede: "points", text: "points per rank; unlike instant runoff" }, { name: "Instant Runoff", url: "/i", lede: "eliminate", text: "eliminate the last" }];
+  const out = search(docs, "instant\nrunoff");
+  expect(out.startsWith('# Search results for: "instant runoff"')).toBe(true);
+  expect(out.indexOf("/i")).toBeLessThan(out.indexOf("/b"));
+  expect(search(docs, "zzz")).toContain("No results.");
+});
