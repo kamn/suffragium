@@ -15,30 +15,15 @@ const section = (id: string, label: string, title: string, sub: string, body: st
 // ---------- WebMCP ----------
 type Tool = { name: string; description: string; readOnly: boolean; sample: unknown; inputSchema: object; run: (input: any) => unknown };
 const fail = (m: string): never => { throw new Error(m); };
+// The tools are registered with the browser's agent API and not shown on the page; a footer line says they exist.
 function mountTools(tools: Tool[]) {
-  const call = async (t: Tool, input: unknown) => { try { return await t.run(input && typeof input === "object" ? input : {}); } catch (e) { return { error: (e as Error).message }; } };
-  $("tools").innerHTML = tools.map((t, i) => `<div class="tool"><div class="head"><h3>${t.name}</h3><span class="badge">${t.readOnly ? "read only" : "changes the page"}</span></div>
-    <p>${esc(t.description)}</p><label class="label" for="in${i}">Input</label><textarea id="in${i}" spellcheck="false">${esc(JSON.stringify(t.sample))}</textarea>
-    <div><button class="pill sm" data-t="${i}">Run tool</button></div><pre id="out${i}" hidden></pre></div>`).join("");
-  $("tools").querySelectorAll<HTMLButtonElement>("button").forEach((b) => (b.onclick = async () => {
-    const i = +b.dataset.t!, out = $("out" + i); let input: unknown; out.hidden = false;
-    try { input = JSON.parse(($("in" + i) as HTMLTextAreaElement).value || "{}"); } catch { out.textContent = "Input is not valid JSON."; return; }
-    out.textContent = JSON.stringify(await call(tools[i], input), null, 1);
-  }));
-  (async () => {
-    // Current drafts put the API on document.modelContext; earlier previews used navigator.modelContext.
-    const mc = (document as any).modelContext ?? (navigator as any).modelContext, el = $("mcpStatus");
-    if (!mc || typeof mc.registerTool !== "function") { el.textContent = "No WebMCP in this browser. The tools still run from the buttons below."; return; }
-    let ok = 0, err = "";
-    for (const t of tools) {
-      try { await mc.registerTool({ name: t.name, description: t.description, inputSchema: t.inputSchema, annotations: { readOnlyHint: t.readOnly }, execute: (input: unknown) => call(t, input) }); ok++; }
-      catch (e) { err = (e as Error).message; }
-    }
-    el.classList.toggle("on", ok === tools.length);
-    el.textContent = ok ? `${ok} of ${tools.length} tools registered with this browser.` : `WebMCP is present but registration was refused: ${err}`;
-  })();
+  // Current drafts put the API on document.modelContext; earlier previews used navigator.modelContext.
+  const mc = (document as any).modelContext ?? (navigator as any).modelContext;
+  if (!mc || typeof mc.registerTool !== "function") return;
+  for (const t of tools) Promise.resolve().then(() => mc.registerTool({ name: t.name, description: t.description, inputSchema: t.inputSchema, annotations: { readOnlyHint: t.readOnly },
+    execute: async (input: unknown) => { try { return await t.run(input && typeof input === "object" ? input : {}); } catch (e) { return { error: (e as Error).message }; } } })).catch(() => {});
 }
-const toolsSection = (sub: string) => section("agents", "WebMCP", "Tools for an agent in the browser", sub, `<div><span class="status" id="mcpStatus">Checking for WebMCP…</span></div><div class="tools" id="tools"></div>`);
+const AGENT_NOTE = `<p class="agent-note">For agents: this page registers its controls as WebMCP tools, and the same content is available from the MCP server at <code>/mcp</code>.</p>`;
 const listSystems = () => CATALOG.map((e) => ({ key: e.key, name: e.name, category: e.cat, summary: e.lede, url: location.origin + href(e.key) }));
 const navTools: Tool[] = [
   { name: "list_systems", readOnly: true, sample: {}, description: "List every voting system on this site with its key, name, category, one-paragraph summary and page URL.", inputSchema: { type: "object", properties: {} }, run: listSystems },
@@ -49,15 +34,15 @@ const navTools: Tool[] = [
 // ---------- index ----------
 function indexPage() {
   document.title = "Suffragium";
-  app.innerHTML = `<nav><a class="brand" href="/">suffragium</a><div class="links"><a href="#systems">Systems</a><a href="#agents">Agent tools</a></div></nav>
+  app.innerHTML = `<nav><a class="brand" href="/">suffragium</a><div class="links"><a href="#systems">Systems</a></div></nav>
   <section class="sec hero"><div><div class="label">${CATALOG.length} voting systems</div><h1>Every way to count a vote</h1>
     <p class="lede">One page per system: what it is, 100 voters you can count step by step, the decisions the rules leave to you, and the code.</p>
     <div class="cta"><a class="pill go" href="${href("irv")}">Start with instant runoff</a><a class="pill" href="#systems">Browse all</a></div></div>
     <dl class="cells facts">${CATEGORIES.map((cat) => `<div class="cell"><dt class="k">${cat}</dt><dd class="v">${CATALOG.filter((e) => e.cat === cat).length} systems</dd></div>`).join("")}</dl></section>${SEP}
   <section class="sec" id="systems"><header><div class="label">Catalogue</div><h2>Pick a system</h2><input class="search" id="q" type="search" placeholder="Filter by name, for example Borda" aria-label="Filter systems"></header>
     <div id="cats" style="display:flex;flex-direction:column;gap:36px"></div></section>${SEP}
-  ${toolsSection("Every page registers its controls as WebMCP tools, so a browser agent can list the systems, open one, change its ballots and read the reference code without scraping the page.")}
-  <footer><span class="mono">suffragium</span><span>Static pages served from this machine. No database.</span></footer>`;
+  ${AGENT_NOTE}
+  <footer><span class="mono">suffragium</span><span>Static pages. No database.</span></footer>`;
   const draw = () => {
     const q = ($("q") as HTMLInputElement).value.trim().toLowerCase();
     $("cats").innerHTML = CATEGORIES.map((cat) => {
@@ -192,7 +177,7 @@ function systemPage(en: Entry) {
 
   // ----- page -----
   const winners = () => (!res ? "–" : ["winner", "tie", "nowinner"].includes(res.result) ? "One" : res.result === "winners" ? `A committee (${p.seats} seats here)` : res.result === "lottery" ? "One, drawn from a lottery" : "Seats for each party");
-  app.innerHTML = `<nav><a class="brand" href="/">suffragium</a><div class="links"><a href="/#systems">All systems</a><a href="#how">How it counts</a><a href="#example">Example</a><a href="#decisions">Decisions</a><a href="#properties">Properties</a><a href="#implement">Implement</a><a href="#agents">Agent tools</a><a href="#sources">Sources</a></div></nav>
+  app.innerHTML = `<nav><a class="brand" href="/">suffragium</a><div class="links"><a href="/#systems">All systems</a><a href="#how">How it counts</a><a href="#example">Example</a><a href="#decisions">Decisions</a><a href="#properties">Properties</a><a href="#implement">Implement</a><a href="#sources">Sources</a></div></nav>
   <section class="sec hero" id="top"><div><div class="label">${en.cat}</div><h1>${en.name}</h1><p class="lede">${esc(en.lede)}</p>
     <div class="cta"><a class="pill go" href="#example">Run the example</a><a class="pill" href="#implement">Read the code</a></div>${en.aka ? `<div class="aka">Also called ${esc(en.aka)}.</div>` : ""}</div>
     <dl class="cells facts"><div class="cell"><dt class="k">Ballot</dt><dd class="v">${BALLOT[en.kind]}</dd></div><div class="cell"><dt class="k">Winners</dt><dd class="v" id="factWin"></dd></div>
@@ -216,7 +201,7 @@ function systemPage(en: Entry) {
     `<div class="cells">${props.map((x) => `<div class="cell" id="prop-${x.key}"><h3>${x.name}</h3><p>${x.says}</p><div class="pres"><span class="badge">Checking…</span></div></div>`).join("")}</div><div id="proved"></div>`)}${SEP}
   ${section("implement", "Sources / Code", "Implement it", "The reference implementation is loaded from this repository. Test vectors are generated on this page by running the library on the example electorates.",
     `<div class="frame"><div class="frame-in"><div class="split"><div class="desc" id="desc"></div><div><div class="bar"><div class="tabs" id="tabs"></div><span class="grow"></span><button class="pill sm" id="copy">Copy</button></div><pre id="code" tabindex="0"></pre></div></div></div></div>`)}${SEP}
-  ${toolsSection("This page registers its controls as WebMCP tools, so a browser agent can read the count, change the ballots and fetch the reference code without scraping the page. Run each tool here to see exactly what an agent receives.")}${SEP}
+  ${AGENT_NOTE}${SEP}
   ${section("sources", "Sources", "Where this comes from", "", `<div class="rows" id="srcRows"><div><span>Reference implementation</span><small>suffragium / src/systems/${en.mod}.ts</small></div></div>`)}
   <footer><a href="${href(prev.key)}">← ${prev.name}</a><a href="/">All ${CATALOG.length} systems</a><a href="${href(next.key)}">${next.name} →</a></footer>`;
 

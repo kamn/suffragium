@@ -129,22 +129,14 @@ a.cell:hover { background: var(--bg2); color: inherit; } a.cell:hover h3 { color
 pre { font: 12.5px/1.7 var(--mono); padding: 16px; overflow-x: auto; white-space: pre; tab-size: 2; }
 #code { max-height: 460px; overflow: auto; }
 
-.tools { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); border-top: 1px solid var(--line); border-left: 1px solid var(--line); }
-.tool { border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 18px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-.tool .head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
-.tool h3 { font: 600 14px var(--mono); overflow-wrap: anywhere; }
-.tool p { font-size: 14.5px; color: var(--muted); }
-.tool textarea { width: 100%; min-height: 76px; resize: vertical; font: 12px/1.6 var(--mono); color: var(--fg); background: var(--bg2); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; }
-.tool pre { background: var(--bg2); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; max-height: 220px; font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .badge { font: 11px var(--mono); border: 1px solid var(--line); border-radius: 999px; padding: 1px 8px; color: var(--muted); white-space: nowrap; }
-.status { display: inline-flex; align-items: center; gap: 8px; border: 1px dashed var(--accent); background: var(--tint); border-radius: 8px; padding: 8px 12px; font: 13px var(--mono); }
-.status.on { border-color: var(--ok); }
 .badge.ok { color: var(--ok); border-color: var(--ok); } .badge.bad { color: var(--accent-ink); border-color: var(--accent); background: var(--tint); }
 .pres { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; margin-top: auto; } .pres .cta { display: flex; flex-wrap: wrap; gap: 6px; }
 
 .rows { border-top: 1px solid var(--line); }
 .rows a, .rows div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 20px; padding: 14px 4px; border-bottom: 1px solid var(--line); text-decoration: none; }
 .rows small { font: 12.5px var(--mono); color: var(--muted); overflow-wrap: anywhere; }
+.agent-note { padding: 0 40px 24px; font-size: 13.5px; color: var(--muted); }
 footer { padding: 28px 40px; color: var(--muted); font-size: 13.5px; display: flex; flex-wrap: wrap; gap: 6px 20px; justify-content: space-between; border-top: 1px solid var(--line); }
 footer a { text-decoration: none; }
 [hidden] { display: none !important; }
