@@ -1,7 +1,7 @@
 // Browser side of the explainer site: one template for every system, driven by catalog.ts and model.ts.
 import { CATALOG, CATEGORIES, DECISIONS, BALLOT, byKey } from "./catalog";
 import { presetsFor, run, makeCtx, choice, Electorate, Entry, Frame, Group, Params } from "./model";
-import { propsFor, hunt, canBePartial, Counter, Prop } from "./properties";
+import { propsFor, hunt, canBePartial, plain, Counter, Prop } from "./properties";
 
 const $ = (id: string) => document.getElementById(id)!;
 const esc = (s: unknown) => String(s).replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]!));
@@ -21,6 +21,18 @@ document.addEventListener("click", (e) => { // delegated: the nav is re-rendered
   const next = isDark() ? "light" : "dark"; document.documentElement.dataset.theme = next; b.innerHTML = themeIcon();
   try { localStorage.setItem("theme", next); } catch {}
 });
+const GH = "https://github.com/kamn/suffragium/blob/master/";
+const FORMAT_NAMES = { test: "bun:test", json: "JSON", text: "Text" } as const;
+async function copyText(button: HTMLElement, text: string) {
+  const was = button.textContent;
+  try { await navigator.clipboard.writeText(text); button.textContent = "Copied"; } catch { button.textContent = "Copy failed"; }
+  setTimeout(() => (button.textContent = was), 1400);
+}
+function download(name: string, text: string) {
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type: "application/json" })); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+const catId = (cat: string) => "family-" + cat.toLowerCase().replace(/[^a-z0-9]+/g, "-");
 const SEP = `<div class="sep" aria-hidden="true"></div>`;
 const section = (id: string, label: string, title: string, sub: string, body: string) =>
   `<section class="sec" id="${id}"><header><div class="label">${label}</div><h2>${title}</h2>${sub ? `<p class="sub">${sub}</p>` : ""}</header>${body}</section>`;
@@ -51,7 +63,8 @@ function indexPage() {
   <section class="sec hero"><div><div class="label">${CATALOG.length} voting systems</div><h1>Every way to count a vote</h1>
     <p class="lede">One page per system: what it is, 100 voters you can count step by step, the decisions the rules leave to you, and the code.</p>
     <div class="cta"><a class="pill go" href="${href("irv")}">Start with instant runoff</a><a class="pill" href="#systems">Browse all</a></div></div>
-    <dl class="cells facts">${CATEGORIES.map((cat) => `<div class="cell"><dt class="k">${cat}</dt><dd class="v">${CATALOG.filter((e) => e.cat === cat).length} systems</dd></div>`).join("")}</dl></section>${SEP}
+    <div class="cells facts">${CATEGORIES.map((cat) => { const n = CATALOG.filter((e) => e.cat === cat).length;
+      return `<a class="cell" href="#${catId(cat)}"><span class="k">${cat}</span><span class="v">${n} system${n === 1 ? "" : "s"}</span></a>`; }).join("")}</div></section>${SEP}
   <section class="sec" id="systems"><header><div class="label">Catalogue</div><h2>Pick a system</h2><input class="search" id="q" type="search" placeholder="Filter by name, for example Borda" aria-label="Filter systems"></header>
     <div id="cats" style="display:flex;flex-direction:column;gap:36px"></div></section>${SEP}
   ${AGENT_NOTE}
@@ -60,10 +73,13 @@ function indexPage() {
     const q = ($("q") as HTMLInputElement).value.trim().toLowerCase();
     $("cats").innerHTML = CATEGORIES.map((cat) => {
       const es = CATALOG.filter((e) => e.cat === cat && (!q || (e.name + " " + (e.aka ?? "") + " " + e.key).toLowerCase().includes(q)));
-      return es.length ? `<div style="display:flex;flex-direction:column;gap:12px"><div class="label">${cat}</div><div class="cells sys">${es.map((e) => `<a class="cell" href="${href(e.key)}"><h3>${e.name}</h3><p>${esc(e.lede)}</p></a>`).join("")}</div></div>` : "";
+      return es.length ? `<div id="${catId(cat)}" style="display:flex;flex-direction:column;gap:12px;scroll-margin-top:16px"><div class="label">${cat}</div><div class="cells sys">${es.map((e) => `<a class="cell" href="${href(e.key)}"><h3>${e.name}</h3><p>${esc(e.lede)}</p></a>`).join("")}</div></div>` : "";
     }).join("") || `<p class="sub">No system matches that.</p>`;
   };
   $("q").oninput = draw; draw();
+  // a family link must land on its group even when the filter has hidden it
+  app.querySelectorAll<HTMLAnchorElement>(".facts a").forEach((a) => (a.onclick = () => { const q = $("q") as HTMLInputElement; if (q.value) { q.value = ""; draw(); } }));
+  if (location.hash.startsWith("#family-")) document.getElementById(location.hash.slice(1))?.scrollIntoView(); // the groups exist only once drawn
   mountTools(navTools);
 }
 
@@ -83,9 +99,11 @@ function systemPage(en: Entry) {
   document.title = `${en.name} · Suffragium`; describe(en.lede);
   const presets = presetsFor(en), at = CATALOG.indexOf(en), prev = CATALOG[(at + CATALOG.length - 1) % CATALOG.length], next = CATALOG[(at + 1) % CATALOG.length];
   let e: Electorate = structuredClone(presets[0]), preset: string | null = presets[0].key, p: Params = { seats: en.seats ?? 1, seed: 7 };
-  let phase = 0, follow: number | null = null, pinned = false, frames: Frame[] = [], res: any = null, slots: Record<string, number[]>[] = [], source = "", lean = "";
+  let phase = 0, follow: number | null = null, pinned = false, frames: Frame[] = [], res: any = null, slots: Record<string, number[]>[] = [], source = "";
   const Lean = en.mod[0].toUpperCase() + en.mod.slice(1);
-  const color = (o?: string) => (o && en.kind !== "pool" && e.options.includes(o) ? `var(--c${e.options.indexOf(o) % 6})` : "var(--unc)");
+  const colorIn = (el: Electorate, o?: string) => (o && en.kind !== "pool" && el.options.includes(o) ? `var(--c${el.options.indexOf(o) % 6})` : "var(--unc)");
+  const color = (o?: string) => colorIn(e, o);
+  const total = (el: Electorate) => el.groups.reduce((s, g) => s + g.count, 0);
   const dg = () => e.groups.flatMap((g, i) => Array(g.count).fill(i) as number[]);
 
   function recount() {
@@ -101,18 +119,32 @@ function systemPage(en: Entry) {
     });
     phase = Math.min(phase, frames.length - 1);
   }
-  const usage = () => {
-    const v = en.kind === "pool" ? "citizens" : /parties/.test(en.defCode(e, p)) ? "parties" : "options", first = e.groups.find((g) => g.count > 0)!;
-    const opts = en.kind === "pool" ? `Array.from({ length: 100 }, (_, i) => \`Citizen \${i + 1}\`)` : JSON.stringify(e.options);
-    return `import { ${en.mod} } from "suffragium";\n\nconst ${v} = ${opts};\n` + (en.kind === "mixed" ? `// district → candidate → party\nconst districts = ${JSON.stringify(Object.fromEntries(["North", "South", "East"].map((d) => [d, Object.fromEntries(e.options.map((x) => [`${x} (${d})`, x]))])), null, 1).replace(/\n\s+/g, " ")};\n` : "") +
-      `let election = ${en.mod}.startElection(${en.mod}.${en.defCode(e, p)});\n\n` +
-      (en.kind === "pool" ? `${en.mod}.getCommitteeResults(election, ${p.seats});\n` : `// castBallot returns a Result: invalid ballots are rejected, not thrown.\nconst cast = ${en.mod}.castBallot(election, ${JSON.stringify(en.ballot(first, e.groups.indexOf(first), 0, e, p))});\nif (cast.result === "success") election = cast.data;\n// ...cast the other ${dg().length - 1} ballots the same way\n\n${en.mod}.getElectionResults(election);\n`) +
-      `// ${JSON.stringify(res)}`;
+  const tryRun = (el: Electorate, q: Params): any => { try { return run(en, el, q); } catch (err) { return { error: (err as Error).message }; } };
+  const said = (r: any) => (r?.error ? `Error: ${r.error}` : plain(r));
+  // the library calls for one electorate: every ballot cast (for a test) or just the first (for the usage example)
+  const program = (el: Electorate, q: Params, every: boolean, expected: unknown) => {
+    const def = en.defCode(el, q), v = en.kind === "pool" ? "citizens" : /parties/.test(def) ? "parties" : "options", m = en.mod;
+    const opts = en.kind === "pool" ? `Array.from({ length: ${el.options.length} }, (_, i) => \`Citizen \${i + 1}\`)` : JSON.stringify(el.options);
+    const head = `const ${v} = ${opts};\n` + (en.kind === "mixed" ? `// district → candidate → party\nconst districts = ${JSON.stringify(Object.fromEntries(["North", "South", "East"].map((d) => [d, Object.fromEntries(el.options.map((x) => [`${x} (${d})`, x]))])), null, 1).replace(/\n\s+/g, " ")};\n` : "") +
+      `let election = ${m}.startElection(${m}.${def});\n`;
+    const count = en.kind === "pool" ? `${m}.getCommitteeResults(election, ${q.seats})` : `${m}.getElectionResults(election)`;
+    if (!every) { const first = el.groups.find((g) => g.count > 0)!;
+      return head + "\n" + (en.kind === "pool" ? "" : `// castBallot returns a Result: invalid ballots are rejected, not thrown.\nconst cast = ${m}.castBallot(election, ${JSON.stringify(en.ballot(first, el.groups.indexOf(first), 0, el, q))});\nif (cast.result === "success") election = cast.data;\n// ...cast the other ${total(el) - 1} ballots the same way\n\n`) + `${count};\n// ${JSON.stringify(expected)}`; }
+    const runs: [number, string][] = []; // identical ballots in a row become one cast(n, ballot)
+    el.groups.forEach((g, gi) => { for (let j = 0; j < g.count; j++) { const b = JSON.stringify(en.ballot(g, gi, j, el, q)), last = runs[runs.length - 1]; if (last?.[1] === b) last[0]++; else runs.push([1, b]); } });
+    return head + (en.kind === "pool" ? "" : `const cast = (times: number, ballot: Parameters<typeof ${m}.castBallot>[1]) => {\n  for (let i = 0; i < times; i++) { const r = ${m}.castBallot(election, ballot); if (r.result !== "success") throw new Error(JSON.stringify(r)); election = r.data; }\n};\n` + runs.map(([n, b]) => `cast(${n}, ${b});`).join("\n") + "\n") +
+      `expect(${count}).toEqual(${JSON.stringify(expected)});`;
   };
+  const usage = () => `import { ${en.mod} } from "suffragium";\n\n` + program(e, p, false, res);
+  type Election = { label: string; e: Electorate; q: Params };
+  const indent = (s: string, n: number) => s.replace(/^(?=.)/gm, " ".repeat(n));
+  const testFile = (title: string, cases: Election[]) => `import { test, expect } from "bun:test";\nimport { ${en.mod} } from "suffragium";\n\ntest(${JSON.stringify(title)}, () => {\n` +
+    (cases.length === 1 ? indent(program(cases[0].e, cases[0].q, true, tryRun(cases[0].e, cases[0].q)), 2) : cases.map((c) => `  // ${c.label}\n  {\n${indent(program(c.e, c.q, true, tryRun(c.e, c.q)), 4)}\n  }`).join("\n")) + "\n});\n";
+  const textFile = (title: string, cases: Election[]) => `# ${title}\n` + cases.map((c) => (cases.length > 1 ? `\n## ${c.label}\n` : "\n") +
+    (en.kind === "pool" ? `A pool of ${c.e.options.length} citizens, ${c.q.seats} seats\n` : c.e.groups.filter((g) => g.count).map((g) => `${String(g.count).padStart(4)}  ${en.text(g)}`).join("\n") + "\n") + `   =  ${said(tryRun(c.e, c.q))}`).join("\n") + "\n";
   const ballotsOf = (el: Electorate) => el.groups.filter((g) => g.count).map((g, gi) => ({ count: g.count, ballot: en.ballot(g, gi, 0, el, p) }));
-  const vectors = () => presets.map((el) => { let expected: unknown; try { expected = run(en, el, p); } catch (err) { expected = { error: (err as Error).message }; }
-    return { name: el.key, ...(en.kind === "pool" ? { pool: el.options.length } : { options: el.options }), ...(en.seats ? { seats: p.seats } : {}), ...(en.random ? { seed: p.seed } : {}), ...(en.kind === "pool" ? {} : { ballots: ballotsOf(el) }), expected }; });
-  const compact = (v: unknown) => JSON.stringify(v, null, 1).replace(/\{\n\s+"count"[^]*?\n\s{3}\}/g, (m) => m.replace(/\n\s+/g, " ")).replace(/"expected": \{[^]*?\n \}/g, (m) => m.replace(/\n\s+/g, " ").replace(/\n \}$/, " }\n }").replace(/ \}$/, " }"));
+  const vector = (el: Electorate) => ({ name: el.key, ...(en.kind === "pool" ? { pool: el.options.length } : { options: el.options }), ...(en.seats ? { seats: p.seats } : {}), ...(en.random ? { seed: p.seed } : {}), ...(en.kind === "pool" ? {} : { ballots: ballotsOf(el) }), expected: tryRun(el, p) });
+  const vectors = () => presets.map(vector);
   const snapshot = () => ({ system: en.key, name: en.name, options: en.kind === "pool" ? `${e.options.length} citizens` : e.options, ...(en.seats ? { seats: p.seats } : {}), ...(en.random ? { seed: p.seed } : {}),
     ballotGroups: e.groups.map((g) => ({ voters: g.count, ...g, count: undefined })), step: phase, steps: frames.map((f) => f.chip), showing: frames[phase].chip,
     columns: frames[phase].cols.map((c) => ({ title: c.title, value: c.value, note: c.tag || undefined })), bars: frames[phase].bars?.rows.map((r) => ({ name: r.name, value: r.value })),
@@ -158,7 +190,7 @@ function systemPage(en: Entry) {
     if (en.random) $("seedN").textContent = "seed " + p.seed;
     $("rows").innerHTML = e.groups.map((g, i) => `<div class="brow"><button data-g="${i}" data-d="-1" aria-label="One fewer voter in this group">−</button><span class="n">${g.count}</span><button data-g="${i}" data-d="1" aria-label="One more voter in this group">+</button><i class="sw" style="background:${color(choice(g))}"></i><span>${esc(en.text(g))}</span></div>`).join("");
     $("rows").querySelectorAll<HTMLButtonElement>("button").forEach((x) => (x.onclick = () => nudge(+x.dataset.g!, +x.dataset.d!)));
-    if (file !== 0) showFile(file);
+    $("usage").textContent = usage(); drawVectors();
   }
   const go = (i: number) => { phase = Math.max(0, Math.min(frames.length - 1, i)); update(); };
   const reset = () => { follow = null; pinned = false; recount(); phase = 0; update(); };
@@ -171,19 +203,16 @@ function systemPage(en: Entry) {
   // ----- property tests: searched here in the browser, in slices so the page stays responsive -----
   type Found = { prop: Prop; applied: number; counter?: Counter; partial?: boolean };
   const props = propsFor(en), found: Found[] = [];
-  const propsJson = () => found.map((f) => ({ property: f.prop.name, statement: f.prop.says, holds: !f.counter, ...(!f.counter ? { electionsChecked: f.applied } : { ...(f.partial ? { onlyWithPartialBallots: true } : {}), why: f.counter.why,
-    counterexample: f.counter.cases.map((x) => { const q = { seats: x.seats, seed: p.seed }; let result: unknown; try { result = run(en, x.e, q); } catch (err) { result = { error: (err as Error).message }; }
-      return { label: x.label, options: x.e.options, ...(en.seats ? { seats: x.seats } : {}), ballots: x.e.groups.filter((g) => g.count).map((g, gi) => ({ count: g.count, ballot: en.ballot(g, gi, 0, x.e, q) })), result }; }) }) }));
-  const drawProp = (f: Found) => { const el = $("prop-" + f.prop.key).querySelector(".pres")!;
-    el.innerHTML = !f.counter ? `<span class="badge ok">${f.applied ? `Held in ${f.applied} random election${f.applied === 1 ? "" : "s"}` : "Did not come up in the random elections"}</span>`
-      : `<span class="badge bad">${f.partial ? "Breaks with partial ballots" : "Breaks"}</span><p>${esc(f.counter.why)}.${f.partial ? " It held whenever every ballot ranked every option." : ""}</p><div class="cta">${f.counter.cases.map((x, i) => `<button class="pill sm" data-c="${i}">${esc(x.label)}</button>`).join("")}</div>`;
-    el.querySelectorAll<HTMLButtonElement>("button").forEach((b) => (b.onclick = () => { const x = f.counter!.cases[+b.dataset.c!]; e = structuredClone(x.e); p.seats = x.seats; preset = null; reset(); $("example").scrollIntoView(); })); };
+  const casesOf = (c: Counter): Election[] => c.cases.map((x, i) => ({ label: c.cases.length > 1 ? x.label : "The election", e: x.e, q: { seats: x.seats, seed: p.seed } }));
+  const propJson = (f: Found) => ({ property: f.prop.name, statement: f.prop.says, holds: !f.counter, ...(!f.counter ? { electionsChecked: f.applied } : { ...(f.partial ? { onlyWithPartialBallots: true } : {}), why: f.counter.why,
+    counterexample: casesOf(f.counter).map(({ label, e: x, q }) => ({ label, options: x.options, ...(en.seats ? { seats: q.seats } : {}), ballots: x.groups.filter((g) => g.count).map((g, gi) => ({ count: g.count, ballot: en.ballot(g, gi, 0, x, q) })), result: tryRun(x, q) })) }) });
+  const propsJson = () => found.map(propJson);
   const searched = async () => {
     for (const prop of props) { const f: Found = { prop, applied: 0 };
       for (const partial of canBePartial(en) ? [false, true] : [false]) { const until = performance.now() + 700; // slow systems get fewer elections, and the count shown says how many
         for (let i = 0; i < 300 && !f.counter && performance.now() < until; i += 5) { const r = hunt(en, prop, i, i + 5, partial); if (!partial) f.applied += r.applied; if (r.counter) { f.counter = r.counter; f.partial = partial; } await new Promise((ok) => setTimeout(ok)); }
         if (f.counter) break; }
-      found.push(f); drawProp(f); if (file === 3) showFile(3); }
+      found.push(f); drawProps(); }
     return propsJson();
   };
   let search: Promise<unknown>;
@@ -210,34 +239,81 @@ function systemPage(en: Entry) {
     <p class="note" style="min-height:0">${en.kind === "pool" ? "Selected citizens are shown in orange." : "A dot's outside colour is where its ballot counts now. Its centre is that voter's first choice. Faded dots count for less than a full vote."}</p></section>${SEP}
   ${section("decisions", "Before you build it", "Decisions the rules leave to you", "A short description of the method is silent on these. Each can change the result on some set of ballots, so decide, document and test them.",
     `<div class="cells">${en.decisions.map((k) => DECISIONS[k]).map(([t, body, pk]) => `<div class="cell"><h3>${t}</h3><p>${body}</p>${pk && presets.some((x) => x.key === pk) ? `<div><button class="pill sm" data-load="${pk}">Load this case</button></div>` : ""}</div>`).join("")}</div><div id="shortcuts"></div>`)}${SEP}
-  ${section("properties", "Property tests", "What always holds, and what breaks", "Each property is being checked right now on random elections, using the library in this page. A failure is shrunk to the smallest election that still shows it. Load one to watch it happen in the example above.",
-    `<div class="cells">${props.map((x) => `<div class="cell" id="prop-${x.key}"><h3>${x.name}</h3><p>${x.says}</p><div class="pres"><span class="badge">Checking…</span></div></div>`).join("")}</div><div id="proved"></div>`)}${SEP}
-  ${section("implement", "Sources / Code", "Implement it", "The reference implementation is loaded from this repository. Test vectors are generated on this page by running the library on the example electorates.",
-    `<div class="frame"><div class="frame-in"><div class="split"><div class="desc" id="desc"></div><div><div class="bar"><div class="tabs" id="tabs"></div><span class="grow"></span><button class="pill sm" id="copy">Copy</button></div><pre id="code" tabindex="0"></pre></div></div></div></div>`)}${SEP}
+  ${section("properties", "Property tests", "What always holds, and what breaks", "Each property is being checked right now on random elections, using the library in this page. A failure is shrunk to the smallest election that still shows it. Open a row to see it, copy it as a test, or load it into the example above.",
+    `<div class="frame"><div class="frame-in"><div class="bar"><span class="sum" id="propSum"></span><span class="grow"></span><button class="pill sm" id="propCopy">Copy JSON</button><button class="pill sm" id="propDown">Download</button></div><div id="props"></div></div></div><div id="proved"></div>`)}${SEP}
+  ${section("implement", "Sources / Code", "Implement it", "The library source and the Lean model live on GitHub. The usage example and the test vectors are generated on this page by running the library.",
+    `<div class="rows"><a href="${GH}src/systems/${en.mod}.ts" target="_blank" rel="noopener"><span>Reference implementation ↗</span><small>src/systems/${en.mod}.ts</small></a><a href="${GH}lean/Suffragium/${Lean}.lean" target="_blank" rel="noopener"><span>Lean model and proofs ↗</span><small>lean/Suffragium/${Lean}.lean</small></a></div>
+    <div class="frame"><div class="frame-in"><div class="bar"><span class="label">Calling the library</span><span class="grow"></span><button class="pill sm" id="usageCopy">Copy</button></div><pre id="usage" tabindex="0"></pre></div></div>
+    <div class="frame"><div class="frame-in"><div class="bar"><span class="label">Test vectors</span><span class="note" style="min-height:0">${presets.length} elections, with the result the library returns for each</span><span class="grow"></span><button class="pill sm" id="vecCopy">Copy JSON</button><button class="pill sm" id="vecDown">Download</button></div><div id="vectors"></div></div></div>`)}${SEP}
   ${AGENT_NOTE}${SEP}
-  ${section("sources", "Sources", "Where this comes from", "", `<div class="rows" id="srcRows"><div><span>Reference implementation</span><small>suffragium / src/systems/${en.mod}.ts</small></div></div>`)}
+  ${section("sources", "Sources", "Where this comes from", "", `<div class="rows" id="srcRows"></div>`)}
   <footer><a href="${href(prev.key)}">← ${prev.name}</a><a href="/">All ${CATALOG.length} systems</a><a href="${href(next.key)}">${next.name} →</a></footer>`;
 
-  // ----- code panel -----
-  const FILES: [string, string, string, () => string][] = [
-    [`${en.mod}.ts`, "The implementation", "The library source for this system, as it is in the repository right now.", () => source || "Loading…"],
-    ["usage.ts", "Calling the library", "Create the definition, cast ballots, read the result. This uses the electorate shown in the example.", usage],
-    ["test-vectors.json", "Test vectors", "Each example electorate with the result the library returns for it. Use them as fixtures for your own implementation.", () => compact(vectors())],
-    ["properties.json", "Property tests", "Each property with the number of random elections it survived, or the smallest election found that breaks it. The counterexamples are the edge cases worth a regression test.", () => (found.length < props.length ? `Searching… ${found.length} of ${props.length} properties checked.` : compact(propsJson()))],
-    [`${Lean}.lean`, "Lean model", "The same rule written in Lean 4, with the theorems proved about it. A test feeds it the same elections as the TypeScript and requires the same answers, so the theorems describe the code you run.", () => lean || "Loading…"],
-  ];
-  let file = 0;
-  function showFile(i: number) {
-    file = i; $("code").textContent = FILES[i][3]();
-    $("tabs").innerHTML = FILES.map(([f], j) => `<button data-f="${j}" aria-pressed="${j === i}">${f}</button>`).join("");
-    $("desc").innerHTML = FILES.map(([, t, d], j) => `<button data-f="${j}" aria-pressed="${j === i}"><b>${t}</b><span>${d}</span></button>`).join("");
-    document.querySelectorAll<HTMLButtonElement>("#tabs button, #desc button").forEach((b) => (b.onclick = () => showFile(+b.dataset.f!)));
+  // ----- tables whose rows open to show one election, or one counterexample, as a test, JSON or text -----
+  type XRow = { id: string; cells: string[]; acts?: string; detail: string; formats?: Record<keyof typeof FORMAT_NAMES, () => string> };
+  function xtable(host: HTMLElement, cols: [heading: string, width: string, wideOnly?: boolean][], rows: XRow[], open: Set<string>) {
+    const sm = (i: number) => (cols[i][2] ? ` class="wide"` : "");
+    host.innerHTML = `<table class="xt"><thead><tr>${cols.map(([h, w], i) => `<th${sm(i)}${w ? ` style="width:${w}"` : ""}>${h}</th>`).join("")}<th style="width:120px"></th></tr></thead><tbody>${rows.map((r) => `
+      <tr class="xrow${open.has(r.id) ? " open" : ""}">${r.cells.map((c, i) => `<td${sm(i)}>${c}</td>`).join("")}<td class="act"><div>${r.acts ?? ""}<button class="chev" aria-expanded="${open.has(r.id)}" aria-label="Show details">▸</button></div></td></tr>
+      <tr class="xdetail"${open.has(r.id) ? "" : " hidden"}><td colspan="${cols.length + 1}">${r.detail}${r.formats ? `<div class="bar"><div class="seg" role="group" aria-label="Format">${Object.entries(FORMAT_NAMES).map(([k, l], j) => `<button data-f="${k}" aria-pressed="${j === 0}">${l}</button>`).join("")}</div><span class="grow"></span><button class="pill sm" data-copy>Copy</button></div><pre tabindex="0">${esc(r.formats.test())}</pre>` : ""}</td></tr>`).join("")}</tbody></table>`;
+    host.querySelectorAll<HTMLTableRowElement>("tr.xrow").forEach((row, i) => {
+      const d = row.nextElementSibling as HTMLElement, r = rows[i], pre = d.querySelector("pre");
+      row.onclick = (ev) => { if ((ev.target as Element).closest("a, button:not(.chev)")) return; // Load and links do their own thing
+        const now = d.hidden === true; d.hidden = !now; row.classList.toggle("open", now); row.querySelector(".chev")!.setAttribute("aria-expanded", String(now)); if (now) open.add(r.id); else open.delete(r.id); };
+      d.querySelectorAll<HTMLButtonElement>(".seg button").forEach((b) => (b.onclick = () => { d.querySelectorAll(".seg button").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); pre!.textContent = r.formats![b.dataset.f as keyof typeof FORMAT_NAMES](); }));
+      d.querySelector<HTMLButtonElement>("[data-copy]")?.addEventListener("click", (ev) => copyText(ev.currentTarget as HTMLElement, pre!.textContent ?? ""));
+    });
   }
-  $("copy").onclick = async () => {
-    try { await navigator.clipboard.writeText($("code").textContent ?? ""); $("copy").textContent = "Copied"; }
-    catch { const rg = document.createRange(); rg.selectNodeContents($("code")); const s = getSelection()!; s.removeAllRanges(); s.addRange(rg); $("copy").textContent = "Selected"; }
-    setTimeout(() => ($("copy").textContent = "Copy"), 1400);
-  };
+  const dots = (el: Electorate) => { if (en.kind === "pool") return ""; // one dot per voter, coloured by first choice; more than 100 voters are scaled to 100
+    const n = Math.max(1, total(el)), out: string[] = []; let seen = 0;
+    for (const g of el.groups) { seen += g.count; while (out.length < Math.round((seen * 100) / n)) out.push(colorIn(el, choice(g))); }
+    return `<div class="grid100" role="img" aria-label="${total(el)} voters by first choice">${out.map((c) => `<i style="background:${c}"></i>`).join("")}</div>`; };
+  const lines = (el: Electorate) => en.kind === "pool" ? `<span class="note">A pool of ${el.options.length} citizens</span>`
+    : `<div class="vlines">${el.groups.filter((g) => g.count).map((g) => `<div title="${esc(en.text(g))}"><span class="cnt">${g.count}</span><i class="sw" style="background:${colorIn(el, choice(g))}"></i>${esc(en.text(g))}</div>`).join("")}</div>`;
+  const resultCell = (r: any) => `<span class="resv${r?.result === "winner" ? " ok" : r?.error ? " bad" : ""}">${esc(said(r))}</span>`;
+
+  let vecKey = "";
+  const openVecs = new Set<string>();
+  function drawVectors() { // the vectors depend on seats and seed, not on the example's ballots
+    const k = `${p.seats}|${p.seed}`; if (k === vecKey) return; vecKey = k;
+    xtable($("vectors"), [["", "84px", true], ["Election", "170px"], ["Ballots", "", true], ["Expected", "190px"]], presets.map((el) => {
+      const c: Election[] = [{ label: el.name, e: el, q: p }];
+      return { id: el.key, cells: [dots(el), `<b>${el.name}</b><div class="k" style="margin-top:4px">${en.kind === "pool" ? `${el.options.length} citizens` : `${total(el)} voters`}${en.seats ? ` · ${p.seats} seats` : ""}</div>`, lines(el), resultCell(tryRun(el, p))],
+        acts: `<button class="pill sm" data-vload="${el.key}">Load</button>`, detail: "",
+        formats: { test: () => testFile(`${en.name}: ${el.name}`, c), json: () => JSON.stringify(vector(el), null, 2), text: () => textFile(`${en.name}: ${el.name}`, c) } };
+    }), openVecs);
+    $("vectors").querySelectorAll<HTMLButtonElement>("[data-vload]").forEach((b) => (b.onclick = () => { load(b.dataset.vload!); $("example").scrollIntoView(); }));
+  }
+
+  type Thm = { name: string; doc: string; file: string; line: number };
+  let proved: Thm[] = [], refuted: Thm[] = [];
+  const thmUrl = (t: Thm) => `${GH}lean/Suffragium/${t.file}.lean#L${t.line}`;
+  const LEAN_NAME: Record<string, string> = { anonymity: "anonymous" }; // property key → theorem name, where they differ
+  const leanFor = (key: string): [boolean, Thm] | null => { const ok = proved.find((t) => t.name === (LEAN_NAME[key] ?? key)), bad = refuted.find((t) => t.name === `${Lean}.not_${key}`); return ok ? [true, ok] : bad ? [false, bad] : null; };
+  const openProps = new Set<string>();
+  function drawProps() {
+    const done = new Map(found.map((f) => [f.prop.key, f])), held = found.filter((f) => !f.counter).length;
+    for (const id of ["propCopy", "propDown"]) ($(id) as HTMLButtonElement).disabled = found.length < props.length; // the JSON is complete only once every property is checked
+    $("propSum").innerHTML = found.length < props.length ? `Checking… ${found.length} of ${props.length} properties` : `<b>${held}</b>held<b class="brk">${found.length - held}</b>broke<b>${props.filter((x) => leanFor(x.key)?.[0]).length}</b>proved in Lean`;
+    xtable($("props"), [["Property", ""], ["Lean", "120px", true], ["Result", "170px"]], props.map((x) => {
+      const f = done.get(x.key), l = leanFor(x.key), cases = f?.counter ? casesOf(f.counter) : [], title = `${en.name}: ${x.name.toLowerCase()} counterexample`;
+      return { id: x.key, cells: [`<b>${x.name}</b><div class="says">${x.says}</div>`,
+          l ? `<a class="lean ${l[0] ? "ok" : "bad"}" href="${thmUrl(l[1])}" target="_blank" rel="noopener" title="${esc(l[1].doc)}">${l[0] ? "Proved" : "Refuted"} ↗</a>` : `<span class="lean">–</span>`,
+          !f ? `<span class="badge">Checking…</span>` : f.counter ? `<span class="badge bad">${f.partial ? "Breaks with partial ballots" : "Breaks"}</span>` : `<span class="badge ok">${f.applied ? `Held ${f.applied}×` : "Did not come up"}</span>`],
+        acts: f?.counter ? `<button class="pill sm" data-pload="${x.key}:0">Load</button>` : "",
+        detail: !f ? `<p class="xnote">Still being checked on random elections.</p>`
+          : f.counter ? `<p class="xwhy">${esc(f.counter.why)}.${f.partial ? " It held whenever every ballot ranked every option." : ""}</p><div class="xcases">${cases.map((c, i) => `<div class="xcase"><div class="xtop"><div><div class="label">${esc(c.label)}</div><div style="margin-top:4px">${resultCell(tryRun(c.e, c.q))}</div></div>${dots(c.e)}</div>${lines(c.e)}${cases.length > 1 ? `<div><button class="pill sm" data-pload="${x.key}:${i}">Load this one</button></div>` : ""}</div>`).join("")}</div>`
+          : `<p class="xnote">Held in ${f.applied} random election${f.applied === 1 ? "" : "s"} where it applied. ${l?.[0] ? `<a href="${thmUrl(l[1])}" target="_blank" rel="noopener">Proved in Lean for every election ↗</a>` : "Tested only; not proved in Lean."}</p>`,
+        formats: f?.counter ? { test: () => testFile(title, cases), json: () => JSON.stringify(propJson(f), null, 2), text: () => textFile(`${title}. ${f.counter!.why}`, cases) } : undefined };
+    }), openProps);
+    $("props").querySelectorAll<HTMLButtonElement>("[data-pload]").forEach((b) => (b.onclick = () => { const [k, i] = b.dataset.pload!.split(":"), x = done.get(k)!.counter!.cases[+i];
+      e = structuredClone(x.e); p.seats = x.seats; preset = null; reset(); $("example").scrollIntoView(); }));
+  }
+  $("usageCopy").onclick = () => copyText($("usageCopy"), $("usage").textContent ?? "");
+  $("vecCopy").onclick = () => copyText($("vecCopy"), JSON.stringify(vectors(), null, 2));
+  $("vecDown").onclick = () => download(`${en.key}-test-vectors.json`, JSON.stringify(vectors(), null, 2));
+  $("propCopy").onclick = () => copyText($("propCopy"), JSON.stringify(propsJson(), null, 2));
+  $("propDown").onclick = () => download(`${en.key}-properties.json`, JSON.stringify(propsJson(), null, 2));
   const loaded = fetch(`/source/${en.mod}`).then((r) => (r.ok ? r.text() : Promise.reject())).then((text) => {
     source = text;
     const urls = [...new Set([...text.matchAll(/^\s*\/\/.*?(https?:\/\/\S+)/gm)].map((m) => m[1].replace(/[).,]+$/, "")))];
@@ -245,20 +321,17 @@ function systemPage(en: Entry) {
       return `<a href="${esc(u)}" target="_blank" rel="noopener"><span>${esc(title)}</span><small>${esc(url.hostname.replace(/^(www|en)\./, ""))}</small></a>`; }).join(""));
     const cuts = [...text.matchAll(/\/\/ ponytail: (.+)/g)].map((m) => m[1]);
     if (cuts.length) $("shortcuts").innerHTML = `<div class="label" style="margin:8px 0 12px">Shortcuts this implementation takes</div><div class="cells">${cuts.map((x) => `<div class="cell"><p>${esc(x[0].toUpperCase() + x.slice(1))}.</p></div>`).join("")}</div>`;
-  }).catch(() => { source = `// Could not load src/systems/${en.mod}.ts. Start the site with "bun run site".`; }).finally(() => file === 0 && showFile(0));
+  }).catch(() => { source = `// Could not load src/systems/${en.mod}.ts. Start the site with "bun run site".`; });
 
-  // theorems are read straight from the Lean files: a doc comment followed by `theorem name`
-  const theorems = (text: string) => [...text.matchAll(/\/--\s*((?:(?!-\/)[^])*?)\s*-\/\s*theorem\s+([\w.']+)/g)].map((m) => [m[2], m[1].replace(/\s+/g, " ")]);
+  // theorems are read straight from the Lean files: a doc comment followed by `theorem name`, kept with its line for the GitHub link
+  const theorems = (text: string, file: string): Thm[] => [...text.matchAll(/\/--\s*((?:(?!-\/)[^])*?)\s*-\/\s*theorem\s+([\w.']+)/g)]
+    .map((m) => ({ name: m[2], doc: m[1].replace(/\s+/g, " "), file, line: text.slice(0, m.index! + m[0].lastIndexOf("theorem")).split("\n").length }));
   const leanText = (name: string) => fetch(`/lean/${name}`).then((r) => (r.ok ? r.text() : ""), () => "");
-  const LEAN_NAME: Record<string, string> = { anonymity: "anonymous" }; // property key → theorem name, where they differ
   Promise.all([leanText(en.mod), leanText("Counterexamples")]).then(([own, all]) => {
-    lean = own || `-- Could not load lean/Suffragium/${Lean}.lean.`; if (file === 4) showFile(4); if (!own) return;
-    const proved = theorems(own), refuted = theorems(all).filter(([name]) => name.startsWith(Lean + ".")), cell = ([name, doc]: string[]) => `<div class="cell"><p style="color:var(--fg)">${esc(doc)}</p><span class="badge" style="align-self:flex-start">theorem ${esc(name)}</span></div>`;
-    $("proved").innerHTML = (proved.length ? `<div class="label" style="margin:24px 0 12px">Proved in Lean for every possible election</div><div class="cells">${proved.map(cell).join("")}</div>` : "")
-      + (refuted.length ? `<div class="label" style="margin:24px 0 12px">Counterexamples checked in Lean</div><div class="cells">${refuted.map(cell).join("")}</div>` : "");
-    for (const x of props) { const name = LEAN_NAME[x.key] ?? x.key, tag = proved.some(([t]) => t === name) ? "Proved in Lean" : refuted.some(([t]) => t === `${Lean}.not_${x.key}`) ? "Counterexample checked in Lean" : "";
-      if (tag) $("prop-" + x.key).querySelector("h3")!.insertAdjacentHTML("afterend", `<span class="badge ${tag[0] === "P" ? "ok" : "bad"}" style="align-self:flex-start">${tag}</span>`); }
-    $("srcRows").insertAdjacentHTML("beforeend", `<div><span>Lean model and proofs</span><small>suffragium / lean/Suffragium/${Lean}.lean</small></div>`);
+    proved = theorems(own, Lean); refuted = theorems(all, "Counterexamples").filter((t) => t.name.startsWith(Lean + "."));
+    drawProps(); // fills the Lean column
+    const others = [...proved, ...refuted].filter((t) => !props.some((x) => leanFor(x.key)?.[1] === t)); // theorems not about one of the properties above
+    if (others.length) $("proved").innerHTML = `<div class="label" style="margin:24px 0 12px">Also proved in Lean</div><div class="cells">${others.map((t) => `<a class="cell" href="${thmUrl(t)}" target="_blank" rel="noopener"><p style="color:var(--fg)">${esc(t.doc)}</p><span class="badge" style="align-self:flex-start">theorem ${esc(t.name)} ↗</span></a>`).join("")}</div>`;
   });
 
   // ----- controls -----
@@ -318,7 +391,7 @@ function systemPage(en: Entry) {
   // links can open a page on a given electorate and step: /?system=irv&preset=cycle&step=end
   const want = query.get("preset"); if (want && presets.some((x) => x.key === want)) { e = structuredClone(presets.find((x) => x.key === want)!); preset = want; }
   recount(); const step = query.get("step"); if (step) phase = step === "end" ? frames.length - 1 : Math.max(0, Math.min(frames.length - 1, +step || 0));
-  $("factWin").textContent = winners(); showFile(0); update(); mountTools(tools); search = searched();
+  $("factWin").textContent = winners(); update(); drawProps(); mountTools(tools); search = searched();
 }
 
 const entry = byKey(query.get("system"));
