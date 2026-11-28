@@ -82,7 +82,7 @@ const SCENE: Record<Entry["scen"], (p: Params, n: number) => [string, string]> =
 const SEAT_MAX: Record<Entry["scen"], number> = { single: 1, committee: 5, party: 20, mixed: 6, biprop: 1, liquid: 1, pool: 20 };
 
 function systemPage(en: Entry) {
-  document.title = `${en.name} · Suffragium`;
+  document.title = `${en.name} · Suffragium`; describe(en.lede);
   const presets = presetsFor(en), at = CATALOG.indexOf(en), prev = CATALOG[(at + CATALOG.length - 1) % CATALOG.length], next = CATALOG[(at + 1) % CATALOG.length];
   let e: Electorate = structuredClone(presets[0]), preset: string | null = presets[0].key, p: Params = { seats: en.seats ?? 1, seed: 7 };
   let phase = 0, follow: number | null = null, pinned = false, frames: Frame[] = [], res: any = null, slots: Record<string, number[]>[] = [], source = "", lean = "";
@@ -325,3 +325,6 @@ function systemPage(en: Entry) {
 
 const entry = byKey(query.get("system"));
 entry ? systemPage(entry) : indexPage();
+
+// each system page gets its own meta description; the home page keeps the one written in index.html (pages change by full load)
+function describe(text: string) { document.querySelector<HTMLMetaElement>('meta[name="description"]')!.content = text; }

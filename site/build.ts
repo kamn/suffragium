@@ -20,7 +20,7 @@ await copy("lean/Suffragium", ".lean", (base) => `lean/${base === "Counterexampl
 const { CATALOG, CATEGORIES, DECISIONS, BALLOT } = await import("./catalog");
 const { presetsFor, run } = await import("./model");
 const { propsFor, hunt, canBePartial, plain } = await import("./properties");
-const site = (process.env.SITE_URL ?? "https://suffragium.kamn.workers.dev").replace(/\/$/, ""), page = (key: string) => `${site}/?system=${key}`;
+const site = (process.env.SITE_URL ?? "https://suffragium.kamn.dev").replace(/\/$/, ""), page = (key: string) => `${site}/?system=${key}`;
 const put = (path: string, body: string) => Bun.write(`${out}/${path}`, body);
 // Search for Agents: the endpoint (answered by worker.ts from search.json) is advertised in the page head and in each markdown page's front matter
 const AGENT = { instructions: "Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.",
