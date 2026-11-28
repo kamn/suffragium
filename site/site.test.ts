@@ -47,3 +47,13 @@ test("agent search ranks the named system first and reports no results plainly",
   expect(out.indexOf("/i")).toBeLessThan(out.indexOf("/b"));
   expect(search(docs, "zzz")).toContain("No results.");
 });
+
+test("the MCP endpoint lists its tools and answers a tool call from the built files", async () => {
+  const { mcp } = await import("./worker");
+  const env = { ASSETS: { fetch: async (u: any) => (String(u).endsWith("/md/irv.md") ? new Response("# Instant Runoff") : new Response("no", { status: 404 })) } };
+  const call = async (body: object) => (await mcp(new Request("https://x/mcp", { method: "POST", body: JSON.stringify({ jsonrpc: "2.0", id: 1, ...body }) }), env)).json() as any;
+  expect((await call({ method: "tools/list" })).result.tools.map((t: any) => t.name)).toEqual(["list_systems", "search_systems", "get_system"]);
+  expect((await call({ method: "tools/call", params: { name: "get_system", arguments: { key: "irv" } } })).result.content[0].text).toBe("# Instant Runoff");
+  expect((await call({ method: "tools/call", params: { name: "get_system", arguments: { key: "../x" } } })).result.isError).toBe(true);
+  expect((await call({ method: "nope" })).error.code).toBe(-32601);
+});

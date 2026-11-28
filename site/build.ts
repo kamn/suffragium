@@ -43,6 +43,11 @@ for (const en of CATALOG) {
   await put(`md/${en.key}.md`, front + md); docs.push({ name: en.name, url: page(en.key), lede: en.lede, text: md });
 }
 await put("search.json", JSON.stringify(docs));
+// MCP Server Card (SEP-1649) for the server worker.ts answers at /mcp
+const { TOOLS } = await import("./worker");
+await put(".well-known/mcp/server-card.json", JSON.stringify({ serverInfo: { name: "suffragium", title: "Suffragium voting systems", version: "1.0.0" },
+  description: "Read-only reference on voting systems: list, search and read each system's page as markdown.", transport: { type: "streamable-http", endpoint: `${site}/mcp` },
+  capabilities: { tools: { listChanged: false } }, authentication: { required: false }, tools: TOOLS }, null, 2));
 await put("md/index.md", front + [`# Suffragium`, `${CATALOG.length} voting systems, one page each: what it is, how it counts, the decisions an implementer has to make, property-test results, and a TypeScript implementation with a Lean model. Request any page with \`Accept: text/markdown\` to get it as markdown.`,
   ...CATEGORIES.map((cat) => `## ${cat}\n\n` + CATALOG.filter((e) => e.cat === cat).map((e) => `- [${e.name}](${page(e.key)}): ${e.lede}`).join("\n"))].join("\n\n") + "\n");
 
