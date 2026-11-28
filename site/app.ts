@@ -8,6 +8,19 @@ const esc = (s: unknown) => String(s).replace(/[&<>"]/g, (ch) => ({ "&": "&amp;"
 const app = $("app");
 const query = new URLSearchParams(location.search);
 const href = (key: string) => `/?system=${key}`;
+// ---------- theme: follows the system until the reader picks one; the choice is kept in this browser ----------
+const saved = (() => { try { return localStorage.getItem("theme"); } catch { return null; } })();
+if (saved === "light" || saved === "dark") document.documentElement.dataset.theme = saved;
+const isDark = () => (document.documentElement.dataset.theme ?? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")) === "dark";
+const ICON = (d: string) => `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const SUN = ICON(`<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>`), MOON = ICON(`<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/>`);
+const themeIcon = () => (isDark() ? SUN : MOON); // shows the theme the button switches to
+const themeButton = () => `<button class="theme" type="button" data-theme-toggle aria-label="Switch between light and dark theme">${themeIcon()}</button>`;
+document.addEventListener("click", (e) => { // delegated: the nav is re-rendered with the page
+  const b = (e.target as Element).closest<HTMLElement>("[data-theme-toggle]"); if (!b) return;
+  const next = isDark() ? "light" : "dark"; document.documentElement.dataset.theme = next; b.innerHTML = themeIcon();
+  try { localStorage.setItem("theme", next); } catch {}
+});
 const SEP = `<div class="sep" aria-hidden="true"></div>`;
 const section = (id: string, label: string, title: string, sub: string, body: string) =>
   `<section class="sec" id="${id}"><header><div class="label">${label}</div><h2>${title}</h2>${sub ? `<p class="sub">${sub}</p>` : ""}</header>${body}</section>`;
@@ -34,7 +47,7 @@ const navTools: Tool[] = [
 // ---------- index ----------
 function indexPage() {
   document.title = "Suffragium";
-  app.innerHTML = `<nav><a class="brand" href="/">suffragium</a><div class="links"><a href="#systems">Systems</a></div></nav>
+  app.innerHTML = `<nav><a class="brand" href="/">suffragium</a><div class="links"><a href="#systems">Systems</a>${themeButton()}</div></nav>
   <section class="sec hero"><div><div class="label">${CATALOG.length} voting systems</div><h1>Every way to count a vote</h1>
     <p class="lede">One page per system: what it is, 100 voters you can count step by step, the decisions the rules leave to you, and the code.</p>
     <div class="cta"><a class="pill go" href="${href("irv")}">Start with instant runoff</a><a class="pill" href="#systems">Browse all</a></div></div>
@@ -177,7 +190,7 @@ function systemPage(en: Entry) {
 
   // ----- page -----
   const winners = () => (!res ? "–" : ["winner", "tie", "nowinner"].includes(res.result) ? "One" : res.result === "winners" ? `A committee (${p.seats} seats here)` : res.result === "lottery" ? "One, drawn from a lottery" : "Seats for each party");
-  app.innerHTML = `<nav><a class="brand" href="/">suffragium</a><div class="links"><a href="/#systems">All systems</a><a href="#how">How it counts</a><a href="#example">Example</a><a href="#decisions">Decisions</a><a href="#properties">Properties</a><a href="#implement">Implement</a><a href="#sources">Sources</a></div></nav>
+  app.innerHTML = `<nav><a class="brand" href="/">suffragium</a><div class="links"><a href="/#systems">All systems</a><a href="#how">How it counts</a><a href="#example">Example</a><a href="#decisions">Decisions</a><a href="#properties">Properties</a><a href="#implement">Implement</a><a href="#sources">Sources</a>${themeButton()}</div></nav>
   <section class="sec hero" id="top"><div><div class="label">${en.cat}</div><h1>${en.name}</h1><p class="lede">${esc(en.lede)}</p>
     <div class="cta"><a class="pill go" href="#example">Run the example</a><a class="pill" href="#implement">Read the code</a></div>${en.aka ? `<div class="aka">Also called ${esc(en.aka)}.</div>` : ""}</div>
     <dl class="cells facts"><div class="cell"><dt class="k">Ballot</dt><dd class="v">${BALLOT[en.kind]}</dd></div><div class="cell"><dt class="k">Winners</dt><dd class="v" id="factWin"></dd></div>

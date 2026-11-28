@@ -18,10 +18,16 @@
   --sans: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
-@media (prefers-color-scheme: dark) { :root {
+/* dark: by the system setting unless the reader picked a theme with the nav button (data-theme on <html>) */
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
   --bg: #151414; --bg2: #1b1a19; --fg: #f0e3de; --muted: #a89e98; --line: #34302e; --dash: #4a4441; --dots: #3a3533;
   --accent: #ff6a2e; --accent-ink: #ff8050; --on-accent: #1c0a02; --tint: #2a1a13; --ok: #4fd39a; --unc: #5a534f;
   --c0: #ff7038; --c1: #4db8ff; --c2: #1fcf8f; --c3: #a586ff; --c4: #ff7ac0; --c5: #e2b93b; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #151414; --bg2: #1b1a19; --fg: #f0e3de; --muted: #a89e98; --line: #34302e; --dash: #4a4441; --dots: #3a3533;
+  --accent: #ff6a2e; --accent-ink: #ff8050; --on-accent: #1c0a02; --tint: #2a1a13; --ok: #4fd39a; --unc: #5a534f;
+  --c0: #ff7038; --c1: #4db8ff; --c2: #1fcf8f; --c3: #a586ff; --c4: #ff7ac0; --c5: #e2b93b; color-scheme: dark }
+:root[data-theme="light"] { color-scheme: light }
 
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
@@ -41,6 +47,8 @@ nav { display: flex; flex-wrap: wrap; align-items: center; justify-content: spac
 nav .brand { font: 600 15px var(--mono); text-decoration: none; }
 nav .links { display: flex; flex-wrap: wrap; gap: 4px 18px; color: var(--muted); }
 nav .links a { text-decoration: none; }
+nav .theme { border: 1px solid var(--line); background: transparent; border-radius: 6px; padding: 4px 6px; display: inline-flex; align-items: center; color: var(--muted); }
+nav .theme:hover { color: var(--fg); border-color: var(--dash); }
 
 .sec { padding: 64px 40px; display: flex; flex-direction: column; gap: 28px; min-width: 0; }
 .sec > header { display: flex; flex-direction: column; gap: 10px; max-width: 720px; }
