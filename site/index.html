@@ -129,6 +129,28 @@ a.cell:hover { background: var(--bg2); color: inherit; } a.cell:hover h3 { color
 .brow { display: grid; grid-template-columns: 26px 30px 26px 14px minmax(0, 1fr); align-items: center; gap: 6px; margin-top: 4px; }
 .brow button { border: 1px solid var(--line); background: var(--bg); border-radius: 6px; height: 24px; padding: 0; line-height: 1; }
 .brow .n { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.editor:has(#ballot:not(:empty)) { display: grid; grid-template-columns: minmax(0, 1fr) 290px; gap: 20px; align-items: start; }
+.brow .pick { all: unset; cursor: pointer; padding: 2px 6px; margin-left: -6px; border-radius: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.brow .pick:hover { background: var(--bg2); }
+.brow .pick[aria-pressed="true"] { background: var(--tint); box-shadow: inset 2px 0 var(--accent); }
+.brow .pick:focus-visible { outline: 2px solid var(--accent); }
+.ballot { background: var(--bg); border: 1px solid var(--line); border-top: 4px solid var(--fg); border-radius: 4px; padding: 12px 14px 10px; font: 14px var(--sans); min-width: 0; }
+.ballot .bh { display: flex; justify-content: space-between; gap: 8px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.ballot .bh b { color: var(--fg); letter-spacing: .04em; }
+.ballot .rule { font-size: 13px; color: var(--muted); margin: 6px 0 10px; padding-bottom: 8px; border-bottom: 1px dashed var(--dash); }
+.ballot ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; }
+.ballot li { display: flex; align-items: center; gap: 10px; min-height: 24px; }
+.ballot li.off .nm { color: var(--muted); }
+.ballot .nm { flex: 1; display: flex; align-items: center; gap: 8px; min-width: 0; }
+.ballot .box { width: 22px; height: 22px; border: 1.5px solid var(--fg); border-radius: 3px; display: grid; place-items: center; font: 600 12px var(--mono); flex: none; }
+.ballot .box.on, .ballot .oval.on { background: var(--fg); color: var(--bg); }
+.ballot .oval { width: 24px; height: 13px; border: 1.5px solid var(--fg); border-radius: 50%; flex: none; }
+.ballot .scale { display: flex; gap: 3px; }
+.ballot .scale span { width: 19px; height: 19px; border: 1.5px solid var(--dash); border-radius: 50%; display: grid; place-items: center; font: 10.5px var(--mono); color: var(--muted); }
+.ballot .scale span.on { border-color: var(--fg); background: var(--fg); color: var(--bg); font-weight: 600; }
+.ballot .sub { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 10px 0 4px; }
+.ballot .tag, .ballot .foot { font-size: 12px; color: var(--muted); } .ballot .foot { margin-top: 10px; }
+@media (max-width: 720px) { .editor:has(#ballot:not(:empty)) { grid-template-columns: 1fr; } }
 
 pre { font: 12.5px/1.7 var(--mono); padding: 16px; overflow-x: auto; white-space: pre; tab-size: 2; }
 /* tables whose rows open: test vectors and property tests */

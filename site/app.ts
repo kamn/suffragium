@@ -188,9 +188,30 @@ function systemPage(en: Entry) {
     const [title, sub] = SCENE[en.scen](p, groups.length); $("exTitle").textContent = title; $("exSub").textContent = sub;
     if (en.seats) $("seatsN").textContent = `${p.seats} seat${p.seats === 1 ? "" : "s"}`;
     if (en.random) $("seedN").textContent = "seed " + p.seed;
-    $("rows").innerHTML = e.groups.map((g, i) => `<div class="brow"><button data-g="${i}" data-d="-1" aria-label="One fewer voter in this group">−</button><span class="n">${g.count}</span><button data-g="${i}" data-d="1" aria-label="One more voter in this group">+</button><i class="sw" style="background:${color(choice(g))}"></i><span>${esc(en.text(g))}</span></div>`).join("");
-    $("rows").querySelectorAll<HTMLButtonElement>("button").forEach((x) => (x.onclick = () => nudge(+x.dataset.g!, +x.dataset.d!)));
+    const shown = follow ?? Math.max(0, e.groups.findIndex((g) => g.count > 0));
+    $("rows").innerHTML = e.groups.map((g, i) => `<div class="brow"><button data-g="${i}" data-d="-1" aria-label="One fewer voter in this group">−</button><span class="n">${g.count}</span><button data-g="${i}" data-d="1" aria-label="One more voter in this group">+</button><i class="sw" style="background:${color(choice(g))}"></i><button class="pick" data-pick="${i}" aria-pressed="${i === shown}" title="Show this group's ballot">${esc(en.text(g))}</button></div>`).join("");
+    $("rows").querySelectorAll<HTMLButtonElement>("button[data-d]").forEach((x) => (x.onclick = () => nudge(+x.dataset.g!, +x.dataset.d!)));
+    $("rows").querySelectorAll<HTMLButtonElement>("button[data-pick]").forEach((x) => (x.onclick = () => { const g = +x.dataset.pick!; pinned = !(pinned && follow === g); follow = pinned ? g : null; update(); }));
+    if (en.kind !== "pool") $("ballot").innerHTML = ballotCard(shown);
     $("usage").textContent = usage(); drawVectors();
+  }
+  // the paper ballot one group filled in, drawn from the same object the library is given
+  function ballotCard(gi: number) {
+    const g = e.groups[gi], b: any = en.ballot(g, gi, 0, e, p), sw = (o: string) => `<i class="sw" style="background:${color(o)}"></i>`;
+    const row = (mark: string, o: string, label = o, off = false, after = "") => `<li${off ? ` class="off"` : ""}>${mark}<span class="nm">${sw(o)}${esc(label)}</span>${after}</li>`;
+    const oval = (on: boolean) => `<span class="oval${on ? " on" : ""}"></span>`, box = (t: string | number, on = false) => `<span class="box${on ? " on" : ""}">${t}</span>`;
+    const sub = (t: string) => `<div class="sub">${esc(t)}</div>`, ul = (rows: string[]) => `<ul>${rows.join("")}</ul>`;
+    const picked = ([] as string[]).concat(b.selection ?? []); // single-vote ballots carry a string, limited ones an array
+    let body: string;
+    if (en.kind === "ranked") body = ul(e.options.map((o) => { const i = picked.indexOf(o); return row(box(i < 0 ? "" : i + 1, i === 0), o, o, i < 0); }));
+    else if (en.kind === "approval") body = ul(e.options.map((o) => row(box(picked.includes(o) ? "✓" : "", picked.includes(o)), o)));
+    else if (en.kind === "scores") { const s = Object.fromEntries(b.selection.map((x: any) => [x.selection, x.score])), max = Math.max(5, ...Object.values(s) as number[]);
+      body = ul(e.options.map((o) => `<li><span class="nm">${sw(o)}${esc(o)}</span><span class="scale">${Array.from({ length: max + 1 }, (_, n) => `<span${(s[o] ?? 0) === n ? ` class="on"` : ""}>${n}</span>`).join("")}</span></li>`)); }
+    else if (en.kind === "mixed") body = sub("1 · District candidate") + ul(e.options.map((o) => row(oval(b.candidate === `${o} (${b.district})`), o, `${o} (${b.district})`))) + sub("2 · Party list") + ul(e.options.map((o) => row(oval(picked.includes(o)), o)));
+    else if (en.kind === "liquid") body = sub("Vote yourself") + ul(e.options.map((o) => row(oval(picked.includes(o)), o))) + sub("Or delegate") + ul([`<li>${oval(!!b.delegate)}<span class="nm">${b.delegate ? `Voters in group ${(g.delegate ?? 0) + 1}` : "Nobody"}</span></li>`]);
+    else body = ul(e.options.map((o) => row(oval(picked.includes(o)), o, o, false, en.kind === "against" && picked.includes(o) ? `<span class="tag">against</span>` : "")));
+    const where = b.district ? `District ${b.district}. ` : b.region ? `Region ${b.region}. ` : "";
+    return `<div class="ballot"><div class="bh"><b>${esc(en.name)}</b><span>Ballot</span></div><div class="rule">${esc(where + BALLOT[en.kind].replace(/\.?$/, "."))}</div>${body}<div class="foot">${g.count} voter${g.count === 1 ? "" : "s"} cast this ballot.</div></div>`;
   }
   const go = (i: number) => { phase = Math.max(0, Math.min(frames.length - 1, i)); update(); };
   const reset = () => { follow = null; pinned = false; recount(); phase = 0; update(); };
@@ -234,7 +255,7 @@ function systemPage(en: Entry) {
       <div class="stage-pad"><div class="stage" id="stage"><div class="maj off" id="maj"><span></span></div>${Array.from({ length: 100 }, (_, i) => `<div class="dotv" data-i="${i}"></div>`).join("")}</div></div>
       <div class="tallies" id="tallies"></div><div class="bars" id="bars" hidden></div>
       <div class="under"><div><p class="narr" id="narr"></p><p class="note" id="note"></p></div><div><span class="label">State your code holds</span><dl class="state" id="state"></dl></div></div>
-      <div class="editor" role="group" aria-label="Voter groups" ${en.kind === "pool" ? "hidden" : ""}><span class="label">Ballots (the total stays the same)</span><div id="rows"></div></div>
+      <div class="editor" role="group" aria-label="Voter groups" ${en.kind === "pool" ? "hidden" : ""}><div><span class="label">Ballots (the total stays the same). Pick a group to see its ballot.</span><div id="rows"></div></div><div id="ballot"></div></div>
     </div></div>
     <p class="note" style="min-height:0">${en.kind === "pool" ? "Selected citizens are shown in orange." : "A dot's outside colour is where its ballot counts now. Its centre is that voter's first choice. Faded dots count for less than a full vote."}</p></section>${SEP}
   ${section("decisions", "Before you build it", "Decisions the rules leave to you", "A short description of the method is silent on these. Each can change the result on some set of ballots, so decide, document and test them.",
