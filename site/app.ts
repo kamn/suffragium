@@ -22,6 +22,8 @@ document.addEventListener("click", (e) => { // delegated: the nav is re-rendered
   try { localStorage.setItem("theme", next); } catch {}
 });
 const GH = "https://github.com/kamn/suffragium/blob/master/";
+const REPO = "https://github.com/kamn/suffragium";
+const repoLink = `<a class="theme" href="${REPO}" aria-label="Source on GitHub" title="Source on GitHub"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>`;
 const FORMAT_NAMES = { test: "bun:test", json: "JSON", text: "Text" } as const;
 async function copyText(button: HTMLElement, text: string) {
   const was = button.textContent;
@@ -59,7 +61,7 @@ const navTools: Tool[] = [
 // ---------- index ----------
 function indexPage() {
   document.title = "Suffragium";
-  app.innerHTML = `<nav><a class="brand" href="/">suffragium</a><div class="links"><a href="#systems">Systems</a>${themeButton()}</div></nav>
+  app.innerHTML = `<nav><a class="brand" href="/">suffragium</a><div class="links"><a href="#systems">Systems</a>${repoLink}${themeButton()}</div></nav>
   <section class="sec hero"><div><div class="label">${CATALOG.length} voting systems</div><h1>Every way to count a vote</h1>
     <p class="lede">One page per system: what it is, 100 voters you can count step by step, the decisions the rules leave to you, and the code.</p>
     <div class="cta"><a class="pill go" href="${href("irv")}">Start with instant runoff</a><a class="pill" href="#systems">Browse all</a></div></div>
@@ -68,7 +70,7 @@ function indexPage() {
   <section class="sec" id="systems"><header><div class="label">Catalogue</div><h2>Pick a system</h2><input class="search" id="q" type="search" placeholder="Filter by name, for example Borda" aria-label="Filter systems"></header>
     <div id="cats" style="display:flex;flex-direction:column;gap:36px"></div></section>${SEP}
   ${AGENT_NOTE}
-  <footer><span class="mono">suffragium</span><span>Static pages. No database.</span></footer>`;
+  <footer><span class="mono">suffragium</span><span>Static pages. No database. <a href="${REPO}">Source on GitHub</a></span></footer>`;
   const draw = () => {
     const q = ($("q") as HTMLInputElement).value.trim().toLowerCase();
     $("cats").innerHTML = CATEGORIES.map((cat) => {
@@ -240,7 +242,7 @@ function systemPage(en: Entry) {
 
   // ----- page -----
   const winners = () => (!res ? "–" : ["winner", "tie", "nowinner"].includes(res.result) ? "One" : res.result === "winners" ? `A committee (${p.seats} seats here)` : res.result === "lottery" ? "One, drawn from a lottery" : "Seats for each party");
-  app.innerHTML = `<nav><a class="brand" href="/">suffragium</a><div class="links"><a href="/#systems">All systems</a><a href="#how">How it counts</a><a href="#example">Example</a><a href="#decisions">Decisions</a><a href="#properties">Properties</a><a href="#implement">Implement</a><a href="#sources">Sources</a>${themeButton()}</div></nav>
+  app.innerHTML = `<nav><a class="brand" href="/">suffragium</a><div class="links"><a href="/#systems">All systems</a><a href="#how">How it counts</a><a href="#example">Example</a><a href="#decisions">Decisions</a><a href="#properties">Properties</a><a href="#implement">Implement</a><a href="#sources">Sources</a>${repoLink}${themeButton()}</div></nav>
   <section class="sec hero" id="top"><div><div class="label">${en.cat}</div><h1>${en.name}</h1><p class="lede">${esc(en.lede)}</p>
     <div class="cta"><a class="pill go" href="#example">Run the example</a><a class="pill" href="#implement">Read the code</a></div>${en.aka ? `<div class="aka">Also called ${esc(en.aka)}.</div>` : ""}</div>
     <dl class="cells facts"><div class="cell"><dt class="k">Ballot</dt><dd class="v">${BALLOT[en.kind]}</dd></div><div class="cell"><dt class="k">Winners</dt><dd class="v" id="factWin"></dd></div>
