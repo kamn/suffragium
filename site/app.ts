@@ -173,6 +173,7 @@ function systemPage(en: Entry) {
     $("maj").classList.toggle("off", line === null || line < 3); if (line !== null) { $("maj").style.top = line + "%"; $("maj").firstElementChild!.textContent = f.line!.label; }
     $("tallies").style.gridTemplateColumns = `repeat(${Math.max(n, 1)}, minmax(0, 1fr))`;
     $("tallies").innerHTML = f.cols.map((c) => `<div class="tally ${c.tone ?? ""}"><b>${esc(c.value ?? "")}</b><span>${esc(c.title)}</span><small>${esc(c.tag ?? "")}</small></div>`).join("") || `<div class="tally"><b>–</b><span>Not counted yet</span><small></small></div>`;
+    drawKey(f);
     const b = f.bars, max = b ? Math.max(1e-9, ...b.rows.map((r) => r.value), b.mark?.value ?? 0) : 1;
     $("bars").hidden = !b;
     if (b) $("bars").innerHTML = `<span class="label">${esc(b.title)}</span>` + b.rows.map((r) => `<div class="brw ${r.tone ?? ""}"><span class="nmx"><i class="sw" style="background:${color(r.color)}"></i>${esc(r.name)}</span>
@@ -197,6 +198,42 @@ function systemPage(en: Entry) {
     if (en.kind !== "pool") $("ballot").innerHTML = ballotCard(shown);
     $("usage").textContent = usage(); drawVectors();
   }
+  // the key beside the example: which shapes a step puts on screen, worked out from the step itself
+  function shapesOf(f: Frame) {
+    const s = new Set<string>(), groups = dg();
+    if (!f.cols.length) s.add("grey");
+    else { s.add(en.kind === "pool" ? "citizen" : "dot").add("col");
+      if (en.kind === "pool" && f.cols.some((c) => c.key === "sel")) s.add("sel");
+      if (en.kind !== "pool" && f.at.some((k, i) => { const col = f.cols.find((c) => c.key === k), home = choice(e.groups[groups[i]]); return col && home && color(home) !== color(f.fill?.[i] ?? col.color); })) s.add("two"); }
+    if (f.weight?.some((w) => w < 1)) s.add("faded");
+    if (f.line) s.add("line");
+    if (f.bars) s.add("bars");
+    if ([...f.cols, ...(f.bars?.rows ?? [])].some((c) => c.tone === "out")) s.add("out");
+    if ([...f.cols, ...(f.bars?.rows ?? [])].some((c) => c.tone === "win")) s.add("win");
+    return s;
+  }
+  function drawKey(f: Frame) {
+    const opt = ["party", "biprop", "mixed"].includes(en.scen) ? "party" : en.scen === "committee" ? "candidate" : "option";
+    const all = new Set(frames.flatMap((x) => [...shapesOf(x)])), now = shapesOf(f);
+    const KEY: [string, string, string][] = [ // [shape, name, meaning]
+      ["grey", "Grey dot", en.kind === "pool" ? "A citizen in the pool" : "A ballot not counted yet"],
+      ["dot", "Dot", `One ballot, coloured by the ${opt} it counts for now`],
+      ["citizen", "Dot", "One citizen"],
+      ["col", "Stack", en.kind === "pool" ? "Drawn or not drawn" : `${opt === "option" ? "An" : "A"} ${opt}'s votes. Taller means more`],
+      ["sel", "Orange", "A citizen drawn by lot"],
+      ["two", "Two-tone", "A ballot that moved. The centre is its first choice"],
+      ["faded", "Faded", "A ballot worth less than one full vote"],
+      ["line", "Dashed line", "The number to reach. Its label says which"],
+      ["bars", "Bar", "A total that isn't a count of ballots, such as points, scores or quotients"],
+      ["out", "Struck out", `${opt === "option" ? "An" : "A"} ${opt} that is out of the count`],
+      ["win", "Green", en.seats ? "Elected, or a seat won" : "The winner"],
+    ];
+    const say = [en.kind === "pool" ? "Each dot is a citizen. There are no ballots: a lottery decides who sits." : `Each dot is a ballot, stacked under the ${opt} it counts for.`,
+      all.has("two") ? "A ballot that moves keeps its first choice's colour in the middle." : "", all.has("faded") ? "Paler dots count for less than a full vote." : "",
+      all.has("line") ? "The dashed line marks the number to reach." : "", "Shapes not in this step are faded."].filter(Boolean).join(" ");
+    $("key").innerHTML = `<span class="label">Read the picture</span><p>${esc(say)}</p><ul>${KEY.filter(([k]) => all.has(k)).map(([k, name, means]) => `<li class="${now.has(k) ? "" : "dim"}"><span class="k"><i class="g ${k}"></i>${name}</span><span>${esc(means)}</span></li>`).join("")}</ul>`;
+  }
+
   // the paper ballot one group filled in, drawn from the same object the library is given
   function ballotCard(gi: number) {
     const g = e.groups[gi], b: any = en.ballot(g, gi, 0, e, p), sw = (o: string) => `<i class="sw" style="background:${color(o)}"></i>`;
@@ -249,7 +286,7 @@ function systemPage(en: Entry) {
       <div class="cell"><dt class="k">Counting cost</dt><dd class="v">${esc(en.cost)}</dd></div><div class="cell"><dt class="k">Library module</dt><dd class="v mono">${en.mod}</dd></div></dl></section>${SEP}
   ${section("how", "Description", "How it counts", "", `<ol class="cells">${en.steps.map((s, i) => `<li class="cell"><span class="step">${String(i + 1).padStart(2, "0")}</span><p style="color:var(--fg)">${esc(s)}</p></li>`).join("")}</ol>`)}${SEP}
   <section class="sec" id="example"><header><div class="label">Example election</div><h2 id="exTitle"></h2><p class="sub" id="exSub"></p></header>
-    <div class="frame"><div class="frame-in">
+    <div class="exsplit"><div class="frame"><div class="frame-in">
       <div class="bar"><span class="label">Electorate</span><div class="chips" id="presets" role="group" aria-label="Example electorates">${presets.map((x) => `<button class="chip" data-k="${x.key}">${x.name}</button>`).join("")}</div><span class="grow"></span>
         ${en.seats ? `<span class="stepper"><button id="seatsDown" aria-label="One fewer seat">−</button><span id="seatsN"></span><button id="seatsUp" aria-label="One more seat">+</button></span>` : ""}
         ${en.random ? `<span class="stepper"><span id="seedN"></span><button class="chip" id="reseed">Draw again</button></span>` : ""}</div>
@@ -258,7 +295,7 @@ function systemPage(en: Entry) {
       <div class="tallies" id="tallies"></div><div class="bars" id="bars" hidden></div>
       <div class="under"><div><p class="narr" id="narr"></p><p class="note" id="note"></p></div><div><span class="label">State your code holds</span><dl class="state" id="state"></dl></div></div>
       <div class="editor" role="group" aria-label="Voter groups" ${en.kind === "pool" ? "hidden" : ""}><div><span class="label">Ballots (the total stays the same). Pick a group to see its ballot.</span><div id="rows"></div></div><div id="ballot"></div></div>
-    </div></div>
+    </div></div><aside class="read" id="key" aria-label="How to read the picture"></aside></div>
     <p class="note" style="min-height:0">${en.kind === "pool" ? "Selected citizens are shown in orange." : "A dot's outside colour is where its ballot counts now. Its centre is that voter's first choice. Faded dots count for less than a full vote."}</p></section>${SEP}
   ${section("decisions", "Before you build it", "Decisions the rules leave to you", "A short description of the method is silent on these. Each can change the result on some set of ballots, so decide, document and test them.",
     `<div class="cells">${en.decisions.map((k) => DECISIONS[k]).map(([t, body, pk]) => `<div class="cell"><h3>${t}</h3><p>${body}</p>${pk && presets.some((x) => x.key === pk) ? `<div><button class="pill sm" data-load="${pk}">Load this case</button></div>` : ""}</div>`).join("")}</div><div id="shortcuts"></div>`)}${SEP}

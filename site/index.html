@@ -129,6 +129,26 @@ a.cell:hover { background: var(--bg2); color: inherit; } a.cell:hover h3 { color
 .brow { display: grid; grid-template-columns: 26px 30px 26px 14px minmax(0, 1fr); align-items: center; gap: 6px; margin-top: 4px; }
 .brow button { border: 1px solid var(--line); background: var(--bg); border-radius: 6px; height: 24px; padding: 0; line-height: 1; }
 .brow .n { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+/* the "Read the picture" key beside the example; each .g is a tiny drawing of one shape on the stage */
+.exsplit { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 20px; align-items: start; }
+.read { border: 1px solid var(--line); border-radius: 11px; padding: 14px 16px; background: var(--bg2); position: sticky; top: 16px; }
+.read p { margin: 6px 0 12px; font-size: 14px; }
+.read ul { list-style: none; margin: 0; padding: 12px 0 0; border-top: 1px solid var(--line); display: grid; gap: 8px; }
+.read li { display: grid; grid-template-columns: 118px 1fr; gap: 10px; align-items: center; font-size: 13px; transition: opacity .3s; }
+.read li.dim { opacity: .35; }
+.read .k { white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: var(--bg); border-radius: 999px; padding: 3px 10px 3px 6px; }
+.g { width: 22px; height: 16px; flex: none; position: relative; display: inline-block; }
+.g::before { content: ""; position: absolute; }
+.g.dot::before, .g.grey::before, .g.citizen::before, .g.faded::before, .g.sel::before { width: 9px; height: 9px; border-radius: 50%; left: 6px; top: 3px; background: var(--c1); }
+.g.grey::before, .g.citizen::before { background: var(--unc); } .g.faded::before { opacity: .35; } .g.sel::before { background: var(--accent); }
+.g.two::before { width: 11px; height: 11px; border-radius: 50%; left: 5px; top: 2px; background: radial-gradient(circle, var(--c3) 0 36%, var(--c2) 42%); }
+.g.col::before { left: 8px; bottom: 1px; width: 6px; height: 14px; border-radius: 2px; background: repeating-linear-gradient(to top, var(--c0) 0 4px, transparent 4px 5px); }
+.g.bars::before { left: 1px; top: 4px; width: 18px; height: 8px; border-radius: 2px; background: linear-gradient(to right, var(--c0) 70%, var(--line) 70%); }
+.g.line::before { left: 1px; right: 1px; top: 7px; border-top: 1.5px dashed var(--fg); }
+.g.out::before { content: "A"; font: 600 11px var(--mono); color: var(--muted); left: 7px; top: 0; text-decoration: line-through; }
+.g.win::before { content: "42"; font: 600 11px var(--mono); color: var(--ok); left: 3px; top: 0; }
+@media (max-width: 1000px) { .exsplit { grid-template-columns: minmax(0, 1fr); } .read { position: static; } }
+@media (prefers-reduced-motion: reduce) { .read li { transition: none; } }
 .editor:has(#ballot:not(:empty)) { display: grid; grid-template-columns: minmax(0, 1fr) 290px; gap: 20px; align-items: start; }
 .brow .pick { all: unset; cursor: pointer; padding: 2px 6px; margin-left: -6px; border-radius: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .brow .pick:hover { background: var(--bg2); }
